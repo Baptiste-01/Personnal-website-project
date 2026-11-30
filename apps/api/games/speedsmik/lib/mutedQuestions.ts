@@ -1,18 +1,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import prisma from './prisma'
+import prisma from '../../../lib/prisma'
 
-export interface VerifiedQuestionRecord {
+export interface MutedQuestionRecord {
   id: string
-  verifiedAt: number
-  verifiedBy?: string
+  reason?: string
+  mutedAt: number
 }
 
-const DATA_DIR = path.resolve(__dirname, '../data')
-const FILE_PATH = path.join(DATA_DIR, 'verified-questions.json')
+const DATA_DIR = path.resolve(__dirname, '../../../data')
+const FILE_PATH = path.join(DATA_DIR, 'muted-questions.json')
 
-class VerifiedQuestionsStore {
-  private records = new Map<string, VerifiedQuestionRecord>()
+class MutedQuestionsStore {
+  private records = new Map<string, MutedQuestionRecord>()
 
   constructor() {
     this.load()
@@ -25,7 +25,7 @@ class VerifiedQuestionsStore {
       }
       if (fs.existsSync(FILE_PATH)) {
         const raw = fs.readFileSync(FILE_PATH, 'utf-8')
-        const items = JSON.parse(raw.replace(/^\uFEFF/, '')) as VerifiedQuestionRecord[]
+        const items = JSON.parse(raw.replace(/^\uFEFF/, '')) as MutedQuestionRecord[]
         if (Array.isArray(items)) {
           this.records.clear()
           for (const item of items) {
@@ -36,7 +36,7 @@ class VerifiedQuestionsStore {
         }
       }
     } catch (err) {
-      console.warn('[VerifiedQuestionsStore] Failed to load verified questions file:', err)
+      console.warn('[MutedQuestionsStore] Failed to load muted questions file:', err)
     }
   }
 
@@ -48,86 +48,83 @@ class VerifiedQuestionsStore {
       const data = Array.from(this.records.values())
       fs.writeFileSync(FILE_PATH, JSON.stringify(data, null, 2), 'utf-8')
     } catch (err) {
-      console.warn('[VerifiedQuestionsStore] Failed to persist verified questions:', err)
+      console.warn('[MutedQuestionsStore] Failed to persist muted questions:', err)
     }
   }
 
-  public isVerified(idOrQuestion: string | { id: string; tags?: string[] }): boolean {
+  public isMuted(idOrQuestion: string | { id: string; tags?: string[] }): boolean {
     if (!idOrQuestion) return false
     const id = typeof idOrQuestion === 'string' ? idOrQuestion : idOrQuestion.id
     if (this.records.has(id)) return true
 
     if (typeof idOrQuestion === 'object' && Array.isArray(idOrQuestion.tags)) {
-      return idOrQuestion.tags.some(t => t.toLowerCase() === 'verifie' || t.toLowerCase() === 'verified')
+      return idOrQuestion.tags.some(t => t.toLowerCase() === 'sourdine' || t.toLowerCase() === 'muted')
     }
     return false
   }
 
-  public getVerifiedIds(): string[] {
+  public getMutedIds(): string[] {
     return Array.from(this.records.keys())
   }
 
-  public async verify(
-    questionId: string,
-    verifiedBy?: string
-  ): Promise<{ success: boolean; message: string }> {
-    const record: VerifiedQuestionRecord = {
+  public getAllRecords(): MutedQuestionRecord[] {
+    return Array.from(this.records.values())
+  }
+
+  public async mute(questionId: string, reason?: string): Promise<{ success: boolean; message: string }> {
+    const record: MutedQuestionRecord = {
       id: questionId,
-      verifiedAt: Date.now(),
-      verifiedBy,
+      reason: reason || 'Contient une erreur signalée par un administrateur',
+      mutedAt: Date.now(),
     }
     this.records.set(questionId, record)
     this.save()
 
+    // Try updating database if available
     try {
       const q = await prisma.question.findUnique({ where: { id: questionId } })
       if (q) {
         const currentTags = Array.isArray(q.tags) ? q.tags : []
-        const cleanedTags = currentTags.filter(
-          t => t.toLowerCase() !== 'sourdine' && t.toLowerCase() !== 'muted'
-        )
-        if (!cleanedTags.some(t => t.toLowerCase() === 'verifie' || t.toLowerCase() === 'verified')) {
-          cleanedTags.push('verifie')
+        if (!currentTags.some(t => t.toLowerCase() === 'sourdine')) {
+          await prisma.question.update({
+            where: { id: questionId },
+            data: { tags: [...currentTags, 'sourdine'] },
+          })
         }
-        await prisma.question.update({
-          where: { id: questionId },
-          data: { tags: cleanedTags },
-        })
       }
-    } catch {
+    } catch (dbErr) {
       // Prisma / DB might be disconnected in fallback mode; file persistence is active
     }
 
     return {
       success: true,
-      message: `La question #${questionId} a été marquée comme vérifiée.`,
+      message: `La question #${questionId} a été mise en sourdine avec succès.`,
     }
   }
 
-  public async unverify(questionId: string): Promise<{ success: boolean; message: string }> {
+  public async unmute(questionId: string): Promise<{ success: boolean; message: string }> {
     this.records.delete(questionId)
     this.save()
 
+    // Try updating database if available
     try {
       const q = await prisma.question.findUnique({ where: { id: questionId } })
       if (q && Array.isArray(q.tags)) {
-        const newTags = q.tags.filter(
-          t => t.toLowerCase() !== 'verifie' && t.toLowerCase() !== 'verified'
-        )
+        const newTags = q.tags.filter(t => t.toLowerCase() !== 'sourdine' && t.toLowerCase() !== 'muted')
         await prisma.question.update({
           where: { id: questionId },
           data: { tags: newTags },
         })
       }
-    } catch {
+    } catch (dbErr) {
       // Prisma / DB might be disconnected
     }
 
     return {
       success: true,
-      message: `Le statut vérifié de la question #${questionId} a été retiré.`,
+      message: `La question #${questionId} a été retirée de la sourdine.`,
     }
   }
 }
 
-export const verifiedQuestionsStore = new VerifiedQuestionsStore()
+export const mutedQuestionsStore = new MutedQuestionsStore()

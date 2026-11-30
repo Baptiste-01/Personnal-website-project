@@ -405,6 +405,14 @@
   color: var(--color-text-muted);
 }
 
+.ap-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
 .ap-crown {
   position: absolute;
   top: -8px;

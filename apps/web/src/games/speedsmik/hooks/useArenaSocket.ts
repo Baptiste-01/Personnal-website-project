@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import type { PlayerSummary, Question, AskedQuestion, GameSettings, ChatMessage } from '../types'
-import { soundManager } from '../utils/sound'
-import { triggerVictoryConfetti, triggerStreakConfetti } from '../utils/confetti'
-import { WS_URL } from '../utils/config'
+import type { PlayerSummary, Question, AskedQuestion, GameSettings, ChatMessage } from '../../../types'
+import { soundManager } from '../../../utils/sound'
+import { triggerVictoryConfetti, triggerStreakConfetti } from '../../../utils/confetti'
+import { WS_URL } from '../../../utils/config'
 
-export function getLocalPlayer(): { id: string; name: string; isAdmin: boolean } {
+export function getLocalPlayer(): { id: string; name: string; isAdmin: boolean; avatarUrl: string | null } {
   try {
     const raw = localStorage.getItem('auth_user')
     if (raw) {
       const u = JSON.parse(raw)
       const name = u.displayName || u.username || 'Vous'
       const id = u.id || `user_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`
-      return { id, name, isAdmin: Boolean(u.isAdmin) }
+      const avatarUrl = typeof u.avatarUrl === 'string' && u.avatarUrl.trim() ? u.avatarUrl.trim() : null
+      return { id, name, isAdmin: Boolean(u.isAdmin), avatarUrl }
     }
   } catch {}
 
@@ -27,7 +28,7 @@ export function getLocalPlayer(): { id: string; name: string; isAdmin: boolean }
     sessionStorage.setItem('sp_anon_name', anonName)
   }
 
-  return { id: anonId, name: anonName, isAdmin: false }
+  return { id: anonId, name: anonName, isAdmin: false, avatarUrl: null }
 }
 
 export type RoomStatus = 'waiting' | 'starting' | 'playing' | 'reveal' | 'finished'
@@ -117,6 +118,7 @@ export function useArenaSocket({
           type: 'join',
           playerId: player.id,
           playerName: player.name,
+          avatarUrl: player.avatarUrl,
           settings: initialSettings,
         }
         ws.send(JSON.stringify(joinMsg))

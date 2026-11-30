@@ -1,5 +1,5 @@
 import Elysia from 'elysia'
-import prisma from '../lib/prisma'
+import prisma from '../../../lib/prisma'
 
 /* ─── Helpers ─── */
 const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'

@@ -1,4 +1,4 @@
-import prisma from '../lib/prisma'
+import prisma from '../../../lib/prisma'
 import { buildWhereClause, getCanonicalCategoryKey, normalizeDifficulty, shuffle } from '../routes/questions'
 import { mutedQuestionsStore } from '../lib/mutedQuestions'
 import { verifiedQuestionsStore } from '../lib/verifiedQuestions'
@@ -6,6 +6,7 @@ import { verifiedQuestionsStore } from '../lib/verifiedQuestions'
 export interface PlayerSummary {
   id: string
   name: string
+  avatarUrl?: string | null
   isHost: boolean
   isReady: boolean
   isOnline: boolean
@@ -33,6 +34,7 @@ export interface ChatMessage {
 export interface PlayerSession {
   id: string
   name: string
+  avatarUrl?: string | null
   isHost: boolean
   isReady: boolean
   isOnline: boolean
@@ -318,6 +320,7 @@ export class GameRoom {
       return {
         id: p.id,
         name: p.name,
+        avatarUrl: p.avatarUrl ?? null,
         isHost: p.isHost,
         isReady: p.isReady,
         isOnline: p.isOnline,
@@ -434,7 +437,7 @@ export class GameRoom {
     return fullMessage
   }
 
-  public addOrUpdatePlayer(id: string, name: string, ws: any): PlayerSession {
+  public addOrUpdatePlayer(id: string, name: string, ws: any, avatarUrl?: string | null): PlayerSession {
     this.lastActiveAt = Date.now()
     const existing = this.players.get(id)
     if (existing) {
@@ -443,6 +446,9 @@ export class GameRoom {
         existing.disconnectTimeout = null
       }
       existing.name = name || existing.name
+      if (avatarUrl !== undefined) {
+        existing.avatarUrl = avatarUrl
+      }
       existing.ws = ws
       existing.isOnline = true
       return existing
@@ -456,6 +462,7 @@ export class GameRoom {
     const newPlayer: PlayerSession = {
       id,
       name: name || `Joueur ${this.players.size + 1}`,
+      avatarUrl: avatarUrl ?? null,
       isHost,
       isReady: isHost,
       isOnline: true,

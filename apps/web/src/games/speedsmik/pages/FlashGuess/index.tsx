@@ -4,12 +4,12 @@ import {
   IconArrowLeft, IconGamepad, IconUser, IconHash, IconClock,
   IconCheck, IconX, IconInfinity, IconTrophy, IconFlame, IconTarget, IconZap,
   IconMessageCircle
-} from '../../components/Icons'
-import AudioThemeControls from '../../components/AudioThemeControls'
-import ArenaChat from '../../components/ArenaChat/ArenaChat'
-import { soundManager } from '../../utils/sound'
+} from '../../../../components/Icons'
+import AudioThemeControls from '../../../../components/AudioThemeControls'
+import ArenaChat from '../../../../components/ArenaChat/ArenaChat'
+import { soundManager } from '../../../../utils/sound'
 import { useArenaSocket } from '../../hooks/useArenaSocket'
-import { API_URL } from '../../utils/config'
+import { API_URL } from '../../../../utils/config'
 import './FlashGuess.css'
 
 function getDifficultyBadge(difficulty?: string): { key: 'facile' | 'moyen' | 'difficile'; emoji: string; label: string } | null {
@@ -19,6 +19,27 @@ function getDifficultyBadge(difficulty?: string): { key: 'facile' | 'moyen' | 'd
   if (norm === 'moyen' || norm === 'normal' || norm === 'medium') return { key: 'moyen', emoji: '🟡', label: 'Normal (Moyen)' }
   if (norm === 'difficile' || norm === 'hard') return { key: 'difficile', emoji: '🔴', label: 'Hard (Difficile)' }
   return { key: 'moyen', emoji: '⚪', label: difficulty }
+}
+
+function PlayerAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
+  const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    setHasError(false)
+  }, [avatarUrl])
+
+  if (avatarUrl && !hasError) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        className="fg-avatar-img"
+        onError={() => setHasError(true)}
+      />
+    )
+  }
+
+  return <IconUser />
 }
 
 export default function FlashGuess() {
@@ -265,7 +286,7 @@ export default function FlashGuess() {
                     </div>
                   )}
                   <div className="fg-player-avatar">
-                    <IconUser />
+                    <PlayerAvatar name={p.name} avatarUrl={p.avatarUrl} />
                   </div>
                   <div className="fg-player-info">
                     <span className="fg-player-name">
@@ -543,7 +564,7 @@ export default function FlashGuess() {
                       <div className="fg-podium-player">
                         <div className="fg-podium-avatar">
                           <span className="fg-podium-crown">🥈</span>
-                          <IconUser />
+                          <PlayerAvatar name={effectivePodium[1].name} avatarUrl={effectivePodium[1].avatarUrl} />
                         </div>
                         <span className="fg-podium-name">{effectivePodium[1].name}</span>
                         <span className="fg-podium-score" style={{ color: '#cbd5e1' }}>
@@ -560,7 +581,7 @@ export default function FlashGuess() {
                       <div className="fg-podium-player">
                         <div className="fg-podium-avatar">
                           <span className="fg-podium-crown">👑</span>
-                          <IconUser />
+                          <PlayerAvatar name={effectivePodium[0].name} avatarUrl={effectivePodium[0].avatarUrl} />
                         </div>
                         <span className="fg-podium-name">{effectivePodium[0].name}</span>
                         <span className="fg-podium-score" style={{ color: '#facc15' }}>
@@ -577,7 +598,7 @@ export default function FlashGuess() {
                       <div className="fg-podium-player">
                         <div className="fg-podium-avatar">
                           <span className="fg-podium-crown">🥉</span>
-                          <IconUser />
+                          <PlayerAvatar name={effectivePodium[2].name} avatarUrl={effectivePodium[2].avatarUrl} />
                         </div>
                         <span className="fg-podium-name">{effectivePodium[2].name}</span>
                         <span className="fg-podium-score" style={{ color: '#f59e0b' }}>
@@ -595,7 +616,7 @@ export default function FlashGuess() {
                     <div className="fg-podium-player">
                       <div className="fg-podium-avatar">
                         <span className="fg-podium-crown">👑</span>
-                        <IconUser />
+                        <PlayerAvatar name={myPlayer?.name || 'Vous'} avatarUrl={myPlayer?.avatarUrl} />
                       </div>
                       <span className="fg-podium-name">{myPlayer?.name || 'Vous'}</span>
                       <span className="fg-podium-score" style={{ color: '#facc15' }}>

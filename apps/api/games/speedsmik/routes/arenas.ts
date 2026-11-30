@@ -1,5 +1,5 @@
 import Elysia from 'elysia'
-import prisma from '../lib/prisma'
+import prisma from '../../../lib/prisma'
 import { roomManager } from '../ws/roomManager'
 
 export const arenasRoute = new Elysia({ prefix: '/arenas' })

@@ -1,6 +1,6 @@
 import Elysia from 'elysia'
 import * as XLSX from 'xlsx'
-import prisma from '../lib/prisma'
+import prisma from '../../../lib/prisma'
 import { mutedQuestionsStore } from '../lib/mutedQuestions'
 import { verifiedQuestionsStore } from '../lib/verifiedQuestions'
 import { FALLBACK_QUESTIONS } from '../ws/roomManager'
