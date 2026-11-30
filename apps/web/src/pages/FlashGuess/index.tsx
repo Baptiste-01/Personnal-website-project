@@ -25,6 +25,7 @@ export default function FlashGuess() {
   const { arenaId } = useParams<{ arenaId: string }>()
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
+  const questionImgRef = useRef<HTMLImageElement>(null)
 
   const [answer, setAnswer] = useState('')
   const [modalImage, setModalImage] = useState<string | null>(null)
@@ -80,8 +81,14 @@ export default function FlashGuess() {
 
   // Reset image loading state cleanly whenever the question or its image changes
   useEffect(() => {
-    setImageLoaded(false)
-    setImageError(false)
+    const img = questionImgRef.current
+    if (img && img.complete && img.naturalWidth > 0) {
+      setImageLoaded(true)
+      setImageError(false)
+    } else {
+      setImageLoaded(false)
+      setImageError(false)
+    }
   }, [currentQuestion?.id, currentQuestion?.imageUrl])
 
   const handleSendAnswer = () => {
@@ -406,11 +413,11 @@ export default function FlashGuess() {
                       </div>
                     ) : (
                       <img
+                        ref={questionImgRef}
                         key={`${currentQuestion.id}-${currentQuestion.imageUrl}`}
                         src={currentQuestion.imageUrl}
                         alt="Illustration de la question"
-                        className="fg-question-image"
-                        style={imageLoaded ? undefined : { display: 'none' }}
+                        className={`fg-question-image${imageLoaded ? '' : ' fg-question-image--loading'}`}
                         onLoad={() => setImageLoaded(true)}
                         onError={() => setImageError(true)}
                         onClick={() => {

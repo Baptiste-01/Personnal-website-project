@@ -269,7 +269,8 @@
 
 /* ─── Question Image & Modal ─── */
 .fg-question-image-wrapper {
-  flex: 1;
+  position: relative;
+  flex: 1 1 auto;
   min-height: 0;
   width: 100%;
   margin: 12px auto 0;
@@ -282,11 +283,12 @@
 }
 
 .fg-question-image {
+  display: block;
+  flex-shrink: 0;
   max-width: 100%;
-  max-height: clamp(120px, 34vh, 360px);
+  max-height: clamp(120px, 30vh, 320px);
   width: auto;
   height: auto;
-  min-height: 0;
   object-fit: contain;
   border-radius: var(--radius-md);
   border: 2px solid var(--color-border);
@@ -294,6 +296,12 @@
   cursor: pointer;
   transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
   background: var(--color-bg-card);
+}
+
+.fg-question-image--loading {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .fg-image-loading {
@@ -316,6 +324,7 @@
 }
 
 .fg-image-zoom-btn {
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
   font-family: var(--font-body);
