@@ -1,11 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCodenamesSocket } from '../../hooks/useCodenamesSocket'
 import type { CodenamesCard, Team } from '../../types'
 import '../../Codenames.css'
 
 export default function CodenamesRoom() {
   const { roomId } = useParams<{ roomId: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const {
     room,
@@ -21,6 +22,9 @@ export default function CodenamesRoom() {
     guessCard,
     endTurn,
     resetToLobby,
+    setupAdminDemo,
+    adminSwitchRole,
+    clearBots,
     sendChat,
   } = useCodenamesSocket(roomId)
 
@@ -28,13 +32,30 @@ export default function CodenamesRoom() {
   const [clueCount, setClueCount] = useState<number>(1)
   const [chatInput, setChatInput] = useState('')
   const [copied, setCopied] = useState(false)
+  const demoTriggeredRef = useRef(false)
 
   useEffect(() => {
     document.title = room ? `Codenames — ${room.name}` : 'Codenames — Table'
   }, [room?.name])
 
+  useEffect(() => {
+    if (
+      !demoTriggeredRef.current &&
+      connected &&
+      room?.status === 'lobby' &&
+      localPlayer.isAdmin &&
+      searchParams.get('demo') === '1'
+    ) {
+      demoTriggeredRef.current = true
+      setupAdminDemo()
+      setSearchParams({}, { replace: true })
+    }
+  }, [connected, room?.status, localPlayer.isAdmin, searchParams, setupAdminDemo, setSearchParams])
+
   const me = room?.players.find(p => p.id === localPlayer.id)
   const isHost = Boolean(me?.isHost)
+  const isAdmin = Boolean(localPlayer.isAdmin)
+  const hasBots = Boolean(room?.players.some(p => p.isBot))
   const isSpymaster = me?.role === 'spymaster'
   const isMyTurn = room?.status === 'playing' && me?.team === room.currentTurn
   const canGiveClue = Boolean(isMyTurn && isSpymaster && room?.phase === 'clue')
@@ -189,7 +210,13 @@ export default function CodenamesRoom() {
             ← Tables
           </button>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{room.name}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: '1.1rem' }}>{room.name}</span>
+              {room.status !== 'lobby' && room.mode === 'duo' && (
+                <span className="cn-badge">👥 Mode Duo (2 joueurs)</span>
+              )}
+              {hasBots && <span className="cn-badge">🛠️ Démo Bots</span>}
+            </div>
             <div style={{ fontSize: '0.78rem', color: connected ? '#34d399' : '#f87171' }}>
               {connected ? `● Connecté (${room.players.length} joueurs)` : '○ Reconnexion...'}
             </div>
@@ -198,26 +225,43 @@ export default function CodenamesRoom() {
 
         {room.status !== 'lobby' && (
           <div className="cn-scoreboard">
-            <div
-              className={`cn-score-pill cn-score-pill--red ${
-                room.status === 'playing' && room.currentTurn === 'red'
-                  ? 'cn-score-pill--active'
-                  : ''
-              }`}
-            >
-              <span>🔴 Rouge</span>
-              <span>{room.redRemaining}</span>
-            </div>
-            <div
-              className={`cn-score-pill cn-score-pill--blue ${
-                room.status === 'playing' && room.currentTurn === 'blue'
-                  ? 'cn-score-pill--active'
-                  : ''
-              }`}
-            >
-              <span>🔵 Bleue</span>
-              <span>{room.blueRemaining}</span>
-            </div>
+            {(room.mode !== 'duo' || room.startingTeam === 'red') && (
+              <div
+                className={`cn-score-pill cn-score-pill--red ${
+                  room.status === 'playing' && room.currentTurn === 'red'
+                    ? 'cn-score-pill--active'
+                    : ''
+                }`}
+              >
+                <span>🔴 Rouge</span>
+                <span>{room.redRemaining}</span>
+              </div>
+            )}
+            {(room.mode !== 'duo' || room.startingTeam === 'blue') && (
+              <div
+                className={`cn-score-pill cn-score-pill--blue ${
+                  room.status === 'playing' && room.currentTurn === 'blue'
+                    ? 'cn-score-pill--active'
+                    : ''
+                }`}
+              >
+                <span>🔵 Bleue</span>
+                <span>{room.blueRemaining}</span>
+              </div>
+            )}
+            {room.mode === 'duo' && (
+              <div
+                className="cn-score-pill"
+                style={{
+                  background: 'rgba(24, 24, 27, 0.9)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#fca5a5',
+                }}
+              >
+                <span>💀 Assassins</span>
+                <span>3</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -263,44 +307,135 @@ export default function CodenamesRoom() {
               <span style={{ color: '#9ca3af', fontSize: '0.9rem' }}>
                 {unassigned.length > 0 ? unassigned.map(p => p.name).join(', ') : 'Aucun'}
               </span>
+              <div style={{ fontSize: '0.82rem', color: '#9ca3af', marginTop: '0.35rem' }}>
+                💡 <strong>À 2 joueurs (Mode Duo)</strong> : placez 1 Maître-espion et 1 Agent dans la même équipe pour lancer la partie.
+              </div>
             </div>
 
-            {isHost ? (
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="cn-btn cn-btn--secondary"
-                  onClick={randomizeTeams}
-                >
-                  🎲 Répartir aléatoirement
-                </button>
-                <button
-                  type="button"
-                  className="cn-btn cn-btn--primary"
-                  onClick={startGame}
-                >
-                  🚀 Lancer la partie
-                </button>
-              </div>
-            ) : (
-              <span style={{ color: '#9ca3af', fontSize: '0.9rem' }}>
-                En attente que l’hôte lance la partie...
-              </span>
-            )}
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--primary"
+                    onClick={setupAdminDemo}
+                  >
+                    🛠️ Lancer Démonstration Admin (Bots)
+                  </button>
+                  {hasBots && (
+                    <button
+                      type="button"
+                      className="cn-btn cn-btn--secondary"
+                      onClick={clearBots}
+                    >
+                      🧹 Retirer les Bots
+                    </button>
+                  )}
+                </>
+              )}
+              {(isHost || isAdmin) ? (
+                <>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--secondary"
+                    onClick={randomizeTeams}
+                  >
+                    🎲 Répartir aléatoirement
+                  </button>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--primary"
+                    onClick={startGame}
+                  >
+                    🚀 Lancer la partie
+                  </button>
+                </>
+              ) : (
+                <span style={{ color: '#9ca3af', fontSize: '0.9rem' }}>
+                  En attente que l’hôte lance la partie...
+                </span>
+              )}
+            </div>
           </div>
         </div>
       ) : (
         <div className="cn-game-layout">
           <div>
-            {room.status === 'finished' && room.winner && (
-              <div className={`cn-winner-banner cn-winner-banner--${room.winner}`}>
+            {isAdmin && (
+              <div
+                className="cn-panel"
+                style={{
+                  marginBottom: '1rem',
+                  padding: '0.75rem 1rem',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.6rem',
+                }}
+              >
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#a5b4fc' }}>
+                  🛠️ Démo Admin — Basculer votre rôle :
+                </span>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--sm cn-btn--red"
+                    onClick={() => adminSwitchRole('red', 'spymaster')}
+                  >
+                    👁️ Espion Rouge
+                  </button>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--sm cn-btn--red"
+                    onClick={() => adminSwitchRole('red', 'operative')}
+                  >
+                    🕵️ Agent Rouge
+                  </button>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--sm cn-btn--blue"
+                    onClick={() => adminSwitchRole('blue', 'spymaster')}
+                  >
+                    👁️ Espion Bleu
+                  </button>
+                  <button
+                    type="button"
+                    className="cn-btn cn-btn--sm cn-btn--blue"
+                    onClick={() => adminSwitchRole('blue', 'operative')}
+                  >
+                    🕵️ Agent Bleu
+                  </button>
+                  {hasBots && (
+                    <button
+                      type="button"
+                      className="cn-btn cn-btn--sm cn-btn--secondary"
+                      onClick={clearBots}
+                    >
+                      🧹 Retirer Bots
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {room.status === 'finished' && (room.winner || room.mode === 'duo') && (
+              <div
+                className={`cn-winner-banner cn-winner-banner--${
+                  room.winner ?? 'red'
+                }`}
+              >
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '1.2rem' }}>
-                    🏆 Victoire de l’équipe {room.winner === 'red' ? 'Rouge' : 'Bleue'} !
+                    {room.winner
+                      ? `🏆 Victoire de l’équipe ${room.winner === 'red' ? 'Rouge' : 'Bleue'} !`
+                      : '💀 Défaite en Mode Duo !'}
                   </div>
                   <div style={{ fontSize: '0.9rem', opacity: 0.9 }}>
                     {room.winReason === 'assassin'
-                      ? 'L’équipe adverse a révélé l’Assassin (💀).'
+                      ? room.mode === 'duo'
+                        ? 'Une des 3 cases mortelles (💀 Assassin) a été révélée.'
+                        : 'L’équipe adverse a révélé l’Assassin (💀).'
                       : 'Tous les mots de l’équipe ont été découverts.'}
                   </div>
                 </div>

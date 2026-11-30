@@ -38,6 +38,7 @@ export function useCodenamesSocket(roomId: string | undefined) {
             playerId: player.id,
             playerName: player.name,
             avatar: player.avatarUrl ?? null,
+            isAdmin: Boolean(player.isAdmin),
           })
         )
       }
@@ -145,6 +146,24 @@ export function useCodenamesSocket(roomId: string | undefined) {
     send({ type: 'reset_to_lobby' })
   }, [send])
 
+  const setupAdminDemo = useCallback(() => {
+    setError(null)
+    send({ type: 'setup_admin_demo' })
+  }, [send])
+
+  const adminSwitchRole = useCallback(
+    (team: Team, role: Role) => {
+      setError(null)
+      send({ type: 'admin_switch_role', team, role })
+    },
+    [send]
+  )
+
+  const clearBots = useCallback(() => {
+    setError(null)
+    send({ type: 'clear_bots' })
+  }, [send])
+
   const sendChat = useCallback(
     (message: string) => {
       if (!message.trim()) return
@@ -169,6 +188,9 @@ export function useCodenamesSocket(roomId: string | undefined) {
     guessCard,
     endTurn,
     resetToLobby,
+    setupAdminDemo,
+    adminSwitchRole,
+    clearBots,
     sendChat,
   }
 }

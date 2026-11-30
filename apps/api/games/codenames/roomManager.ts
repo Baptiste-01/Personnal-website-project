@@ -22,6 +22,8 @@ export interface CodenamesPlayer {
   team: Team | null
   role: Role | null
   isHost: boolean
+  isAdmin?: boolean
+  isBot?: boolean
   isConnected: boolean
   ws?: any
 }
@@ -76,6 +78,7 @@ export class CodenamesRoom {
   id: string
   name: string
   status: RoomStatus = 'lobby'
+  mode: 'classic' | 'duo' = 'classic'
   players: Map<string, CodenamesPlayer> = new Map()
   cards: CodenamesCard[] = []
   startingTeam: Team = 'red'
@@ -90,6 +93,7 @@ export class CodenamesRoom {
   maxPlayers = 16
   createdAt = Date.now()
   lastActivityAt = Date.now()
+  private botTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(id: string, name: string) {
     this.id = id
@@ -156,13 +160,15 @@ export class CodenamesRoom {
     playerId: string,
     name: string,
     ws: any,
-    avatar?: string | null
+    avatar?: string | null,
+    isAdmin = false
   ): CodenamesPlayer {
     this.touch()
     const existing = this.players.get(playerId)
     if (existing) {
       existing.name = name || existing.name
       if (avatar !== undefined) existing.avatar = avatar
+      if (isAdmin) existing.isAdmin = true
       existing.ws = ws
       existing.isConnected = true
       this.ensureHost()
@@ -170,7 +176,7 @@ export class CodenamesRoom {
       return existing
     }
 
-    const isFirst = this.players.size === 0
+    const isFirst = Array.from(this.players.values()).filter(p => !p.isBot).length === 0
     const player: CodenamesPlayer = {
       id: playerId,
       name: name || 'Agent',
@@ -178,6 +184,8 @@ export class CodenamesRoom {
       team: null,
       role: null,
       isHost: isFirst,
+      isAdmin,
+      isBot: false,
       isConnected: true,
       ws,
     }
@@ -202,7 +210,9 @@ export class CodenamesRoom {
   }
 
   private ensureHost() {
-    const connected = Array.from(this.players.values()).filter(p => p.isConnected)
+    const connected = Array.from(this.players.values()).filter(
+      p => p.isConnected && !p.isBot
+    )
     if (connected.length === 0) return
     if (!connected.some(p => p.isHost)) {
       const first = connected[0]
@@ -243,9 +253,11 @@ export class CodenamesRoom {
     if (!requester?.isHost) {
       return { ok: false, error: 'Seul l’hôte peut répartir les équipes.' }
     }
-    const active = shuffle(Array.from(this.players.values()).filter(p => p.isConnected))
+    const active = shuffle(
+      Array.from(this.players.values()).filter(p => p.isConnected && !p.isBot)
+    )
     if (active.length < 2) {
-      return { ok: false, error: 'Il faut au moins 2 joueurs connectés.' }
+      return { ok: false, error: 'Il faut au moins 2 joueurs humains connectés.' }
     }
 
     active.forEach((p, idx) => {
@@ -263,34 +275,61 @@ export class CodenamesRoom {
   startGame(requesterId: string): { ok: boolean; error?: string } {
     this.touch()
     const requester = this.players.get(requesterId)
-    if (!requester?.isHost) {
+    if (!requester?.isHost && !requester?.isAdmin) {
       return { ok: false, error: 'Seul l’hôte peut lancer la partie.' }
     }
 
     const connected = Array.from(this.players.values()).filter(p => p.isConnected)
-    const redSpy = connected.find(p => p.team === 'red' && p.role === 'spymaster')
-    const blueSpy = connected.find(p => p.team === 'blue' && p.role === 'spymaster')
-    const redOp = connected.find(p => p.team === 'red' && p.role === 'operative')
-    const blueOp = connected.find(p => p.team === 'blue' && p.role === 'operative')
+    const redPlayers = connected.filter(p => p.team === 'red')
+    const bluePlayers = connected.filter(p => p.team === 'blue')
 
-    if (!redSpy || !blueSpy || !redOp || !blueOp) {
+    const redSpy = redPlayers.find(p => p.role === 'spymaster')
+    const blueSpy = bluePlayers.find(p => p.role === 'spymaster')
+    const redOp = redPlayers.find(p => p.role === 'operative')
+    const blueOp = bluePlayers.find(p => p.role === 'operative')
+
+    const isClassicReady = Boolean(redSpy && blueSpy && redOp && blueOp)
+    const isRedDuoReady = Boolean(redSpy && redOp && bluePlayers.length === 0)
+    const isBlueDuoReady = Boolean(blueSpy && blueOp && redPlayers.length === 0)
+
+    if (!isClassicReady && !isRedDuoReady && !isBlueDuoReady) {
       return {
         ok: false,
         error:
-          'Chaque équipe (Rouge & Bleue) doit avoir 1 Maître-espion et au moins 1 Agent.',
+          'Mode Classique (4+ joueurs) : 1 Maître-espion + 1 Agent par équipe. Mode Duo (2 joueurs) : 1 Maître-espion + 1 Agent dans la même équipe.',
       }
     }
 
-    const startingTeam: Team = Math.random() < 0.5 ? 'red' : 'blue'
+    this.mode = isClassicReady ? 'classic' : 'duo'
+    const startingTeam: Team = isRedDuoReady
+      ? 'red'
+      : isBlueDuoReady
+        ? 'blue'
+        : Math.random() < 0.5
+          ? 'red'
+          : 'blue'
     const otherTeam: Team = startingTeam === 'red' ? 'blue' : 'red'
 
     const selectedWords = shuffle(CODENAMES_WORDS).slice(0, 25)
-    const colors: CardColor[] = shuffle([
-      ...Array<CardColor>(9).fill(startingTeam),
-      ...Array<CardColor>(8).fill(otherTeam),
-      ...Array<CardColor>(7).fill('neutral'),
-      'assassin',
-    ])
+    let colors: CardColor[]
+    let duoTargetCount = 9
+    if (this.mode === 'duo') {
+      duoTargetCount = Math.random() < 0.5 ? 10 : 11
+      const duoAssassins = 3
+      const duoNeutrals = 25 - duoTargetCount - duoAssassins
+      colors = shuffle([
+        ...Array<CardColor>(duoTargetCount).fill(startingTeam),
+        ...Array<CardColor>(duoNeutrals).fill('neutral'),
+        ...Array<CardColor>(duoAssassins).fill('assassin'),
+      ])
+    } else {
+      colors = shuffle([
+        ...Array<CardColor>(9).fill(startingTeam),
+        ...Array<CardColor>(8).fill(otherTeam),
+        ...Array<CardColor>(7).fill('neutral'),
+        'assassin',
+      ])
+    }
 
     this.cards = selectedWords.map((word, index) => ({
       index,
@@ -310,10 +349,13 @@ export class CodenamesRoom {
     this.clueHistory = []
     this.addLog(
       'system',
-      `Nouvelle partie ! L'équipe ${startingTeam === 'red' ? 'Rouge' : 'Bleue'} commence (9 mots).`,
+      this.mode === 'duo'
+        ? `Nouvelle partie en Mode Duo (sans bot) ! L'équipe ${startingTeam === 'red' ? 'Rouge' : 'Bleue'} doit découvrir ${duoTargetCount} mots tout en évitant les 3 Assassins.`
+        : `Nouvelle partie ! L'équipe ${startingTeam === 'red' ? 'Rouge' : 'Bleue'} commence (9 mots).`,
       startingTeam
     )
     this.broadcastState()
+    this.scheduleBotTurnIfNeeded()
     return { ok: true }
   }
 
@@ -386,6 +428,7 @@ export class CodenamesRoom {
       this.currentTurn
     )
     this.broadcastState()
+    this.scheduleBotTurnIfNeeded()
     return { ok: true }
   }
 
@@ -428,15 +471,26 @@ export class CodenamesRoom {
 
     // 1. Assassin check
     if (card.color === 'assassin') {
-      const winner: Team = this.currentTurn === 'red' ? 'blue' : 'red'
-      this.status = 'finished'
-      this.winner = winner
-      this.winReason = 'assassin'
-      this.addLog(
-        'win',
-        `💀 L’Assassin a été révélé ! Victoire immédiate de l’équipe ${winner === 'red' ? 'Rouge' : 'Bleue'} !`,
-        winner
-      )
+      if (this.mode === 'duo') {
+        this.status = 'finished'
+        this.winner = null
+        this.winReason = 'assassin'
+        this.addLog(
+          'win',
+          '💀 Case mortelle révélée ! Défaite en Mode Duo (3 Assassins).',
+          this.currentTurn
+        )
+      } else {
+        const winner: Team = this.currentTurn === 'red' ? 'blue' : 'red'
+        this.status = 'finished'
+        this.winner = winner
+        this.winReason = 'assassin'
+        this.addLog(
+          'win',
+          `💀 L’Assassin a été révélé ! Victoire immédiate de l’équipe ${winner === 'red' ? 'Rouge' : 'Bleue'} !`,
+          winner
+        )
+      }
       this.broadcastState()
       return { ok: true }
     }
@@ -475,6 +529,7 @@ export class CodenamesRoom {
     }
 
     this.broadcastState()
+    this.scheduleBotTurnIfNeeded()
     return { ok: true }
   }
 
@@ -493,10 +548,23 @@ export class CodenamesRoom {
 
     this.switchTurn(`${player.name} termine le tour.`)
     this.broadcastState()
+    this.scheduleBotTurnIfNeeded()
     return { ok: true }
   }
 
   private switchTurn(reason: string) {
+    if (this.mode === 'duo') {
+      this.phase = 'clue'
+      this.currentClue = null
+      this.guessesRemaining = 0
+      this.addLog(
+        'turn',
+        `${reason} Nouveau tour pour l’équipe ${this.currentTurn === 'red' ? 'Rouge' : 'Bleue'}.`,
+        this.currentTurn
+      )
+      return
+    }
+
     this.currentTurn = this.currentTurn === 'red' ? 'blue' : 'red'
     this.phase = 'clue'
     this.currentClue = null
@@ -508,12 +576,189 @@ export class CodenamesRoom {
     )
   }
 
+  private clearBotTimer() {
+    if (this.botTimer) {
+      clearTimeout(this.botTimer)
+      this.botTimer = null
+    }
+  }
+
+  private scheduleBotTurnIfNeeded() {
+    this.clearBotTimer()
+    if (this.status !== 'playing') return
+
+    const activePlayers = Array.from(this.players.values()).filter(
+      p => p.isConnected && p.team === this.currentTurn
+    )
+
+    if (this.phase === 'clue') {
+      const spymaster = activePlayers.find(p => p.role === 'spymaster')
+      if (!spymaster?.isBot) return
+
+      this.botTimer = setTimeout(() => {
+        if (this.status !== 'playing' || this.phase !== 'clue') return
+        const candidates = [
+          'MISSION',
+          'SIGNAL',
+          'ÉNIGME',
+          'HORIZON',
+          'STRATÉGIE',
+          'MYSTÈRE',
+          'ALLIANCE',
+          'VECTEUR',
+          'OPÉRATION',
+          'SYSTÈME',
+        ]
+        const unrevealedNorm = this.cards
+          .filter(c => !c.revealed)
+          .map(c => normalizeWord(c.word))
+        const validWord =
+          candidates.find(w => {
+            const nw = normalizeWord(w)
+            return !unrevealedNorm.some(
+              cardW => cardW === nw || cardW.includes(nw) || nw.includes(cardW)
+            )
+          }) || 'ALPHA'
+        const remainingTeamCards = this.cards.filter(
+          c => !c.revealed && c.color === this.currentTurn
+        ).length
+        const count = Math.min(2, Math.max(1, remainingTeamCards))
+        this.submitClue(spymaster.id, validWord, count)
+      }, 1200)
+      return
+    }
+
+    if (this.phase === 'guess') {
+      const operatives = activePlayers.filter(p => p.role === 'operative')
+      const hasHumanOp = operatives.some(p => !p.isBot)
+      const botOp = operatives.find(p => p.isBot)
+      if (hasHumanOp || !botOp) return
+
+      this.botTimer = setTimeout(() => {
+        if (this.status !== 'playing' || this.phase !== 'guess') return
+        const unrevealed = this.cards.filter(c => !c.revealed && c.color !== 'assassin')
+        const ownCards = unrevealed.filter(c => c.color === this.currentTurn)
+        const pool =
+          ownCards.length > 0 && Math.random() < 0.78 ? ownCards : unrevealed
+        const target = pool[Math.floor(Math.random() * pool.length)]
+        if (target) {
+          this.guessCard(botOp.id, target.index)
+        } else {
+          this.endTurn(botOp.id)
+        }
+      }, 1300)
+    }
+  }
+
+  setupAdminDemo(requesterId: string): { ok: boolean; error?: string } {
+    this.touch()
+    const requester = this.players.get(requesterId)
+    if (!requester?.isAdmin) {
+      return { ok: false, error: 'Action réservée aux administrateurs.' }
+    }
+
+    this.clearBotTimer()
+    // Remove previous bots cleanly
+    for (const [id, p] of this.players.entries()) {
+      if (p.isBot) this.players.delete(id)
+    }
+
+    if (!requester.team || !requester.role) {
+      requester.team = 'red'
+      requester.role = 'operative'
+    }
+
+    const ensureSlot = (team: Team, role: Role, botId: string, botName: string) => {
+      const exists = Array.from(this.players.values()).some(
+        p => p.isConnected && p.team === team && p.role === role
+      )
+      if (!exists) {
+        this.players.set(botId, {
+          id: botId,
+          name: botName,
+          avatar: null,
+          team,
+          role,
+          isHost: false,
+          isAdmin: false,
+          isBot: true,
+          isConnected: true,
+        })
+      }
+    }
+
+    ensureSlot('red', 'spymaster', 'bot-red-spy', '🤖 Espion-Rouge')
+    ensureSlot('red', 'operative', 'bot-red-op', '🤖 Agent-Rouge')
+    ensureSlot('blue', 'spymaster', 'bot-blue-spy', '🤖 Espion-Bleu')
+    ensureSlot('blue', 'operative', 'bot-blue-op', '🤖 Agent-Bleu')
+
+    this.addLog('system', `🛠️ Démonstration Admin lancée par ${requester.name} avec des bots.`)
+    return this.startGame(requesterId)
+  }
+
+  adminSwitchRole(
+    requesterId: string,
+    team: Team,
+    role: Role
+  ): { ok: boolean; error?: string } {
+    this.touch()
+    const requester = this.players.get(requesterId)
+    if (!requester?.isAdmin) {
+      return { ok: false, error: 'Action réservée aux administrateurs.' }
+    }
+
+    // If another bot holds this spymaster slot, move the bot to operative and update its name
+    if (role === 'spymaster') {
+      for (const p of this.players.values()) {
+        if (p.id !== requesterId && p.team === team && p.role === 'spymaster') {
+          if (p.isBot) {
+            p.role = 'operative'
+            p.name = team === 'red' ? '🤖 Agent-Rouge' : '🤖 Agent-Bleu'
+          } else {
+            return {
+              ok: false,
+              error: `${p.name} est déjà Maître-espion de cette équipe.`,
+            }
+          }
+        }
+      }
+    }
+
+    requester.team = team
+    requester.role = role
+    this.broadcastState()
+    this.scheduleBotTurnIfNeeded()
+    return { ok: true }
+  }
+
+  clearBots(requesterId: string): { ok: boolean; error?: string } {
+    this.touch()
+    const requester = this.players.get(requesterId)
+    if (!requester?.isAdmin && !requester?.isHost) {
+      return { ok: false, error: 'Action réservée à l’hôte ou un administrateur.' }
+    }
+    this.clearBotTimer()
+    for (const [id, p] of this.players.entries()) {
+      if (p.isBot) this.players.delete(id)
+    }
+    this.status = 'lobby'
+    this.cards = []
+    this.currentClue = null
+    this.guessesRemaining = 0
+    this.winner = null
+    this.winReason = null
+    this.addLog('system', 'Bots de démonstration retirés.')
+    this.broadcastState()
+    return { ok: true }
+  }
+
   resetToLobby(requesterId: string): { ok: boolean; error?: string } {
     this.touch()
     const requester = this.players.get(requesterId)
-    if (!requester?.isHost) {
+    if (!requester?.isHost && !requester?.isAdmin) {
       return { ok: false, error: 'Seul l’hôte peut réinitialiser le salon.' }
     }
+    this.clearBotTimer()
     this.status = 'lobby'
     this.cards = []
     this.currentClue = null
@@ -555,6 +800,7 @@ export class CodenamesRoom {
         id: this.id,
         name: this.name,
         status: this.status,
+        mode: this.mode,
         startingTeam: this.startingTeam,
         currentTurn: this.currentTurn,
         phase: this.phase,
@@ -575,6 +821,8 @@ export class CodenamesRoom {
             team: p.team,
             role: p.role,
             isHost: p.isHost,
+            isAdmin: Boolean(p.isAdmin),
+            isBot: Boolean(p.isBot),
           })),
         cards: this.cards.map(c => ({
           index: c.index,

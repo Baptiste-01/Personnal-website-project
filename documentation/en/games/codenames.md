@@ -10,7 +10,9 @@
 ## Implemented Rules
 1. **Teams & Roles**:
    - Two teams (**Red** and **Blue**).
-   - Each team has **1 Spymaster** (`spymaster`) and at least **1 Operative** (`operative`).
+   - **Classic Mode (4+ players)**: each team has **1 Spymaster** (`spymaster`) and at least **1 Operative** (`operative`).
+   - **Duo Mode (2 players, no bots)**: 1 Spymaster and 1 Operative in the same team; 10–11 words to discover while avoiding 3 lethal Assassin cards.
+   - **Admin Demo Mode**: accounts with `isAdmin` can launch a solo demonstration filled with bots (`setup_admin_demo`) and switch roles live (`admin_switch_role`).
    - Spymasters see the secret keycard of all 25 cards (9 for the starting team, 8 for the other team, 7 neutral, 1 black Assassin).
    - Operatives never receive unrevealed card colors from the server (`hidden`).
 2. **Turn Flow**:

@@ -10,7 +10,9 @@
 ## Règles implémentées
 1. **Équipes & Rôles** :
    - Deux équipes (**Rouge** et **Bleue**).
-   - Chaque équipe comporte **1 Maître-espion** (`spymaster`) et au moins **1 Agent** (`operative`).
+   - **Mode Classique (4+ joueurs)** : chaque équipe comporte **1 Maître-espion** (`spymaster`) et au moins **1 Agent** (`operative`).
+   - **Mode Duo (2 joueurs, sans bot)** : 1 Maître-espion et 1 Agent dans la même équipe ; 10 à 11 mots à découvrir et 3 cases mortelles (Assassins) à éviter.
+   - **Mode Démonstration Admin** : les comptes `isAdmin` peuvent lancer une démonstration solo avec des bots (`setup_admin_demo`) et basculer de rôle en direct (`admin_switch_role`).
    - Le Maître-espion voit la clé secrète des 25 cartes (9 mots pour l'équipe qui commence, 8 pour l'autre, 7 neutres, 1 Assassin noir).
    - Les Agents ne reçoivent jamais les couleurs des cartes non révélées côté serveur (`hidden`).
 2. **Tour de jeu** :

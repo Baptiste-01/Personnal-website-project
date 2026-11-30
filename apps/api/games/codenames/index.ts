@@ -61,9 +61,10 @@ export const codenamesRoutes = new Elysia()
         const playerId = String(msg.playerId || data.playerId || '').trim()
         const playerName = String(msg.playerName || 'Agent').trim()
         const avatar = typeof msg.avatar === 'string' ? msg.avatar : null
+        const isAdmin = Boolean(msg.isAdmin)
         if (!playerId) return
         data.playerId = playerId
-        room.joinPlayer(playerId, playerName, ws, avatar)
+        room.joinPlayer(playerId, playerName, ws, avatar, isAdmin)
         return
       }
 
@@ -118,6 +119,26 @@ export const codenamesRoutes = new Elysia()
 
         case 'reset_to_lobby': {
           const res = room.resetToLobby(playerId)
+          if (!res.ok && res.error) sendError(ws, res.error)
+          break
+        }
+
+        case 'setup_admin_demo': {
+          const res = room.setupAdminDemo(playerId)
+          if (!res.ok && res.error) sendError(ws, res.error)
+          break
+        }
+
+        case 'admin_switch_role': {
+          const team = (msg.team === 'blue' ? 'blue' : 'red') as Team
+          const role = (msg.role === 'spymaster' ? 'spymaster' : 'operative') as Role
+          const res = room.adminSwitchRole(playerId, team, role)
+          if (!res.ok && res.error) sendError(ws, res.error)
+          break
+        }
+
+        case 'clear_bots': {
+          const res = room.clearBots(playerId)
           if (!res.ok && res.error) sendError(ws, res.error)
           break
         }

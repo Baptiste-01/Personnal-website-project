@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_URL } from '../../../../utils/config'
+import { getLocalPlayer } from '../../../speedsmik'
 import type { CodenamesSummary } from '../../types'
 import '../../Codenames.css'
 
 export default function CodenamesLobby() {
   const navigate = useNavigate()
+  const localPlayer = getLocalPlayer()
   const [rooms, setRooms] = useState<CodenamesSummary[]>([])
   const [roomName, setRoomName] = useState('')
   const [joinCode, setJoinCode] = useState('')
@@ -55,6 +57,26 @@ export default function CodenamesLobby() {
     }
   }
 
+  const handleCreateDemo = async () => {
+    if (creating) return
+    setCreating(true)
+    setError(null)
+    try {
+      const res = await fetch(`${API_URL}/api/codenames/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Démo Admin Codenames' }),
+      })
+      if (!res.ok) throw new Error('Impossible de créer la table de démo.')
+      const created: CodenamesSummary = await res.json()
+      navigate(`/codenames/${created.id}?demo=1`)
+    } catch (err: any) {
+      setError(err?.message || 'Erreur lors de la création.')
+    } finally {
+      setCreating(false)
+    }
+  }
+
   const handleJoinCode = (e: FormEvent) => {
     e.preventDefault()
     const clean = joinCode.trim()
@@ -72,13 +94,25 @@ export default function CodenamesLobby() {
             Faites deviner vos mots secrets à l’aide d’un seul mot-indice et du nombre de cartes associées.
           </p>
         </div>
-        <button
-          type="button"
-          className="cn-btn cn-btn--secondary"
-          onClick={fetchRooms}
-        >
-          Actualiser
-        </button>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          {localPlayer.isAdmin && (
+            <button
+              type="button"
+              className="cn-btn cn-btn--primary"
+              onClick={handleCreateDemo}
+              disabled={creating}
+            >
+              🛠️ Démonstration Admin (Bots)
+            </button>
+          )}
+          <button
+            type="button"
+            className="cn-btn cn-btn--secondary"
+            onClick={fetchRooms}
+          >
+            Actualiser
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -168,8 +202,13 @@ export default function CodenamesLobby() {
           <h2 className="cn-panel-title">📜 Règles du jeu</h2>
           <ul className="cn-rules-list">
             <li>
-              <strong>2 équipes (Rouge & Bleue)</strong> : chaque équipe choisit{' '}
-              <strong>1 Maître-espion</strong> et au moins <strong>1 Agent</strong>.
+              <strong>Mode Classique (4+ joueurs)</strong> : 2 équipes (Rouge & Bleue), avec{' '}
+              <strong>1 Maître-espion</strong> et au moins <strong>1 Agent</strong> par équipe.
+            </li>
+            <li>
+              <strong>Mode Duo (2 joueurs, sans bot)</strong> : placez{' '}
+              <strong>1 Maître-espion et 1 Agent dans la même équipe</strong>. Vous devez découvrir{' '}
+              <strong>10 à 11 mots</strong> tout en évitant <strong>3 cases mortelles (💀)</strong> !
             </li>
             <li>
               <strong>Grille de 25 mots</strong> : le Maître-espion voit la clé secrète

@@ -19,6 +19,8 @@ export interface CodenamesPlayer {
   team: Team | null
   role: Role | null
   isHost: boolean
+  isAdmin?: boolean
+  isBot?: boolean
 }
 
 export interface Clue {
@@ -41,6 +43,7 @@ export interface CodenamesRoomState {
   id: string
   name: string
   status: RoomStatus
+  mode: 'classic' | 'duo'
   startingTeam: Team
   currentTurn: Team
   phase: TurnPhase
