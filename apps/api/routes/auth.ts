@@ -201,3 +201,122 @@ export const authRoute = new Elysia({ prefix: '/auth' })
       createdAt: user.createdAt,
     }
   })
+
+  /* ── Update Profile (Avatar / Bio) ────────────── */
+  .put('/profile', async ({ headers, body, set }) => {
+    const token = (headers['authorization'] ?? '').replace('Bearer ', '')
+    if (!token) {
+      set.status = 401
+      return { error: 'Non authentifié.' }
+    }
+
+    const session = await prisma.session.findUnique({
+      where: { token },
+      include: { user: true },
+    })
+    if (!session || session.expiresAt < new Date()) {
+      if (session) await prisma.session.delete({ where: { token } })
+      set.status = 401
+      return { error: 'Session expirée. Reconnectez-vous.' }
+    }
+
+    const { avatarUrl, bio } = (body || {}) as {
+      avatarUrl?: string | null
+      bio?: string | null
+    }
+
+    let nextAvatarUrl: string | null | undefined = undefined
+    if (avatarUrl !== undefined) {
+      if (avatarUrl === null || avatarUrl.trim() === '') {
+        nextAvatarUrl = null
+      } else {
+        const trimmed = avatarUrl.trim()
+        const isHttp = /^https?:\/\/.+/i.test(trimmed)
+        const isDataImg = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)
+        if (!isHttp && !isDataImg) {
+          set.status = 400
+          return { error: 'Format d’image invalide. Utilisez une URL http(s) ou une image valide.' }
+        }
+        if (trimmed.length > 700_000) {
+          set.status = 400
+          return { error: 'Image trop volumineuse (max 500 Ko).' }
+        }
+        nextAvatarUrl = trimmed
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: session.user.id },
+      data: {
+        ...(nextAvatarUrl !== undefined ? { avatarUrl: nextAvatarUrl } : {}),
+        ...(bio !== undefined ? { bio: bio ? bio.trim().slice(0, 240) : null } : {}),
+      },
+    })
+
+    return {
+      success: true,
+      user: {
+        id: updated.id,
+        username: updated.username,
+        displayName: updated.displayName,
+        avatarUrl: updated.avatarUrl,
+        bio: updated.bio,
+        isAdmin: updated.isAdmin,
+        level: updated.level,
+        xp: updated.xp,
+        totalPoints: updated.totalPoints,
+        gamesPlayed: updated.gamesPlayed,
+        gamesWon: updated.gamesWon,
+      },
+    }
+  })
+
+  /* ── Change / Reset Password ──────────────────── */
+  .put('/password', async ({ headers, body, set }) => {
+    const token = (headers['authorization'] ?? '').replace('Bearer ', '')
+    if (!token) {
+      set.status = 401
+      return { error: 'Non authentifié.' }
+    }
+
+    const session = await prisma.session.findUnique({
+      where: { token },
+      include: { user: true },
+    })
+    if (!session || session.expiresAt < new Date()) {
+      if (session) await prisma.session.delete({ where: { token } })
+      set.status = 401
+      return { error: 'Session expirée. Reconnectez-vous.' }
+    }
+
+    const { currentPassword, newPassword } = (body || {}) as {
+      currentPassword?: string
+      newPassword?: string
+    }
+
+    if (!currentPassword || !newPassword) {
+      set.status = 400
+      return { error: 'Mot de passe actuel et nouveau mot de passe requis.' }
+    }
+    if (newPassword.length < 6) {
+      set.status = 400
+      return { error: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' }
+    }
+
+    const valid = await bcrypt.compare(currentPassword, session.user.passwordHash)
+    if (!valid) {
+      set.status = 401
+      return { error: 'Mot de passe actuel incorrect.' }
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS)
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: { passwordHash },
+    })
+
+    return {
+      success: true,
+      message: 'Mot de passe mis à jour avec succès.',
+    }
+  })

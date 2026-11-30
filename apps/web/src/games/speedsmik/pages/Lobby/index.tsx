@@ -5,24 +5,24 @@ import {
   IconInbox, IconAlertCircle, IconLogin,
   IconBookOpen, IconHeart, IconLock, IconChevronRight, IconTarget, IconTrophy, IconX,
   IconInfinity, IconClock, IconTemplate, IconCheck, IconDice
-} from '../../components/Icons'
-import { DIFFICULTY_LABELS, CATEGORY_LABELS, ALL_CATEGORIES, CATEGORY_ICONS, DEFAULT_CATEGORY_DIFFICULTIES } from '../../types'
-import type { Difficulty, GameSettings, CategoryInfo } from '../../types'
-import Slider from '../../components/Slider/Slider'
-import type { SlideItem } from '../../components/Slider/Slider'
-import TemplateModal from '../../components/TemplateModal/TemplateModal'
-import { fetchTemplateByCode } from '../../utils/templateApi'
+} from '../../../../components/Icons'
+import { DIFFICULTY_LABELS, CATEGORY_LABELS, ALL_CATEGORIES, CATEGORY_ICONS, DEFAULT_CATEGORY_DIFFICULTIES } from '../../../../types'
+import type { Difficulty, GameSettings, CategoryInfo } from '../../../../types'
+import Slider from '../../../../components/Slider/Slider'
+import type { SlideItem } from '../../../../components/Slider/Slider'
+import TemplateModal from '../../../../components/TemplateModal/TemplateModal'
+import { fetchTemplateByCode } from '../../../../utils/templateApi'
 import {
   hasCanonicalCategory,
   serializeCategoryListMap,
   serializeDifficultyTimesMap,
   setCanonicalCategoryDifficulties,
   toggleCanonicalCategory,
-} from '../../utils/tagFilter'
-import { soundManager } from '../../utils/sound'
-import { API_URL, setCustomApiUrl } from '../../utils/config'
+} from '../../../../utils/tagFilter'
+import { soundManager } from '../../../../utils/sound'
+import { API_URL, setCustomApiUrl } from '../../../../utils/config'
 import { getLocalPlayer } from '../../hooks/useArenaSocket'
-import ArcadeBackground from '../../components/ArcadeBackground/ArcadeBackground'
+import ArcadeBackground from '../../../../components/ArcadeBackground/ArcadeBackground'
 import './Lobby.css'
 
 /* ─── Types ─── */

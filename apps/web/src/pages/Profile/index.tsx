@@ -33,7 +33,20 @@ export default function Profile() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState<'overview' | 'templates'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'templates' | 'settings'>('overview')
+
+  // Avatar & Password Settings state
+  const [avatarInput, setAvatarInput] = useState('')
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false)
+  const [avatarMsg, setAvatarMsg] = useState('')
+  const [avatarErr, setAvatarErr] = useState('')
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [isSavingPassword, setIsSavingPassword] = useState(false)
+  const [passwordMsg, setPasswordMsg] = useState('')
+  const [passwordErr, setPasswordErr] = useState('')
 
   useEffect(() => {
     document.title = 'Mon Profil — Smik Party'
@@ -69,6 +82,7 @@ export default function Profile() {
       .then(data => {
         if (data.error) throw new Error(data.error)
         setProfile(data)
+        setAvatarInput(data.avatarUrl || '')
       })
       .catch(err => {
         setError('Impossible de charger le profil.')
@@ -161,6 +175,118 @@ export default function Profile() {
     navigate('/')
   }
 
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAvatarErr('')
+    setAvatarMsg('')
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const maxSide = 256
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+        const width = Math.max(1, Math.round(img.width * scale))
+        const height = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          setAvatarErr('Impossible de traiter l’image.')
+          return
+        }
+        ctx.drawImage(img, 0, 0, width, height)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+        setAvatarInput(dataUrl)
+      }
+      img.onerror = () => setAvatarErr('Fichier image invalide.')
+      img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleSaveAvatar = async (overrideUrl?: string | null) => {
+    if (!token) return
+    const nextUrl = overrideUrl !== undefined ? overrideUrl : avatarInput.trim() || null
+    setIsSavingAvatar(true)
+    setAvatarErr('')
+    setAvatarMsg('')
+    try {
+      const res = await fetch(`${API_URL}/auth/profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ avatarUrl: nextUrl }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Impossible de mettre à jour la photo de profil.')
+      }
+      const savedUrl = data.user?.avatarUrl ?? null
+      setProfile(prev => (prev ? { ...prev, avatarUrl: savedUrl } : prev))
+      setAvatarInput(savedUrl || '')
+      try {
+        const raw = localStorage.getItem('auth_user')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          localStorage.setItem('auth_user', JSON.stringify({ ...parsed, avatarUrl: savedUrl }))
+          window.dispatchEvent(new Event('storage'))
+        }
+      } catch {}
+      setAvatarMsg(savedUrl ? 'Photo de profil mise à jour !' : 'Photo de profil supprimée.')
+      setTimeout(() => setAvatarMsg(''), 3500)
+    } catch (err: any) {
+      setAvatarErr(err.message || 'Erreur lors de la sauvegarde.')
+    } finally {
+      setIsSavingAvatar(false)
+    }
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!token) return
+    setPasswordErr('')
+    setPasswordMsg('')
+
+    if (newPassword.length < 6) {
+      setPasswordErr('Le nouveau mot de passe doit contenir au moins 6 caractères.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordErr('Les nouveaux mots de passe ne correspondent pas.')
+      return
+    }
+
+    setIsSavingPassword(true)
+    try {
+      const res = await fetch(`${API_URL}/auth/password`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Impossible de modifier le mot de passe.')
+      }
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordMsg('Mot de passe réinitialisé avec succès !')
+      setTimeout(() => setPasswordMsg(''), 4000)
+    } catch (err: any) {
+      setPasswordErr(err.message || 'Erreur lors de la mise à jour du mot de passe.')
+    } finally {
+      setIsSavingPassword(false)
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="profile-page">
@@ -210,6 +336,14 @@ export default function Profile() {
                 <IconUser />
               </div>
             )}
+            <button
+              type="button"
+              className="profile-avatar-edit-btn"
+              onClick={() => setActiveTab('settings')}
+              title="Modifier la photo de profil"
+            >
+              📷
+            </button>
             <div className="profile-level-badge">Lvl {profile.level}</div>
           </div>
           
@@ -241,6 +375,12 @@ export default function Profile() {
             onClick={() => setActiveTab('templates')}
           >
             <IconTemplate /> Mes Modèles de Partie ({templates.length})
+          </button>
+          <button
+            className={`profile-sub-tab ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+          >
+            ⚙️ Paramètres
           </button>
         </div>
 
@@ -416,6 +556,148 @@ export default function Profile() {
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {/* ─── TAB 3: ACCOUNT SETTINGS (AVATAR & PASSWORD) ─── */}
+        {activeTab === 'settings' && (
+          <section className="profile-settings fade-in">
+            <div className="profile-settings-grid">
+              {/* Avatar Card */}
+              <div className="profile-settings-card">
+                <h2 className="section-title">📷 Photo de profil</h2>
+                <p className="profile-settings-desc">
+                  Importez une image depuis votre appareil ou collez l'URL d'une image.
+                </p>
+
+                {avatarMsg && (
+                  <div className="template-alert template-alert--success fade-in" style={{ margin: '0 0 14px 0' }}>
+                    <IconCheck /> {avatarMsg}
+                  </div>
+                )}
+                {avatarErr && (
+                  <div className="template-alert template-alert--error fade-in" style={{ margin: '0 0 14px 0' }}>
+                    <IconAlertCircle /> {avatarErr}
+                  </div>
+                )}
+
+                <div className="profile-avatar-preview-row">
+                  {avatarInput ? (
+                    <img src={avatarInput} alt="Aperçu avatar" className="profile-avatar-preview" />
+                  ) : (
+                    <div className="profile-avatar-preview profile-avatar-preview--empty">
+                      <IconUser />
+                    </div>
+                  )}
+                  <label className="profile-file-label">
+                    📁 Choisir un fichier
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={handleAvatarFileChange}
+                      hidden
+                    />
+                  </label>
+                </div>
+
+                <div className="profile-form-group">
+                  <label htmlFor="profile-avatar-url">Ou URL de l'image</label>
+                  <input
+                    id="profile-avatar-url"
+                    type="text"
+                    className="profile-input"
+                    placeholder="https://exemple.com/mon-avatar.png"
+                    value={avatarInput}
+                    onChange={e => setAvatarInput(e.target.value)}
+                  />
+                </div>
+
+                <div className="profile-settings-actions">
+                  <button
+                    type="button"
+                    className="profile-btn-primary"
+                    disabled={isSavingAvatar}
+                    onClick={() => handleSaveAvatar()}
+                  >
+                    {isSavingAvatar ? 'Enregistrement...' : 'Enregistrer la photo'}
+                  </button>
+                  {(profile.avatarUrl || avatarInput) && (
+                    <button
+                      type="button"
+                      className="profile-btn-danger"
+                      disabled={isSavingAvatar}
+                      onClick={() => handleSaveAvatar(null)}
+                    >
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Password Reset Card */}
+              <div className="profile-settings-card">
+                <h2 className="section-title">🔐 Réinitialiser le mot de passe</h2>
+                <p className="profile-settings-desc">
+                  Modifiez votre mot de passe actuel (minimum 6 caractères).
+                </p>
+
+                {passwordMsg && (
+                  <div className="template-alert template-alert--success fade-in" style={{ margin: '0 0 14px 0' }}>
+                    <IconCheck /> {passwordMsg}
+                  </div>
+                )}
+                {passwordErr && (
+                  <div className="template-alert template-alert--error fade-in" style={{ margin: '0 0 14px 0' }}>
+                    <IconAlertCircle /> {passwordErr}
+                  </div>
+                )}
+
+                <form className="profile-form" onSubmit={handleChangePassword}>
+                  <div className="profile-form-group">
+                    <label htmlFor="profile-current-password">Mot de passe actuel</label>
+                    <input
+                      id="profile-current-password"
+                      type="password"
+                      className="profile-input"
+                      value={currentPassword}
+                      onChange={e => setCurrentPassword(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="profile-form-group">
+                    <label htmlFor="profile-new-password">Nouveau mot de passe</label>
+                    <input
+                      id="profile-new-password"
+                      type="password"
+                      className="profile-input"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      minLength={6}
+                      required
+                    />
+                  </div>
+                  <div className="profile-form-group">
+                    <label htmlFor="profile-confirm-password">Confirmer le nouveau mot de passe</label>
+                    <input
+                      id="profile-confirm-password"
+                      type="password"
+                      className="profile-input"
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      minLength={6}
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="profile-btn-primary"
+                    disabled={isSavingPassword || !currentPassword || !newPassword || !confirmPassword}
+                  >
+                    {isSavingPassword ? 'Mise à jour...' : 'Mettre à jour le mot de passe'}
+                  </button>
+                </form>
+              </div>
+            </div>
           </section>
         )}
       </main>

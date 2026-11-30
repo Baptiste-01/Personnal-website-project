@@ -329,7 +329,11 @@ export default function AppSidebar({
                   }}
                   title={`Profil de ${authUser.username} (Niveau ${userLevel}) — Cliquer pour ouvrir`}
                 >
-                  <span>{userInitial}</span>
+                  {authUser.avatarUrl ? (
+                    <img src={authUser.avatarUrl} alt={authUser.username} className="as-user-avatar-img" />
+                  ) : (
+                    <span>{userInitial}</span>
+                  )}
                   {authUser.isAdmin && <span className="as-user-crown">👑</span>}
                 </div>
                 <button
@@ -353,7 +357,11 @@ export default function AppSidebar({
                   }}
                   title={`Profil de ${authUser.username} (Niveau ${userLevel})`}
                 >
-                  <span>{userInitial}</span>
+                  {authUser.avatarUrl ? (
+                    <img src={authUser.avatarUrl} alt={authUser.username} className="as-user-avatar-img" />
+                  ) : (
+                    <span>{userInitial}</span>
+                  )}
                   {authUser.isAdmin && <span className="as-user-crown">👑</span>}
                 </div>
 

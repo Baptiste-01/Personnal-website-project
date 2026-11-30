@@ -128,6 +128,11 @@ export interface Question {
   difficulty?: Difficulty | string
   tags?: string[]
   isMuted?: boolean
+  isVerified?: boolean
+}
+
+export interface AskedQuestion extends Question {
+  round?: number
 }
 
 export interface Player {
@@ -142,6 +147,7 @@ export interface Player {
 export interface PlayerSummary {
   id: string
   name: string
+  avatarUrl?: string | null
   isHost: boolean
   isReady: boolean
   score: number

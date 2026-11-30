@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import prisma from './prisma'
-import { INITIAL_QUESTIONS } from './initialQuestions'
+import { INITIAL_QUESTIONS } from '../games/speedsmik/lib/initialQuestions'
 
 const DEFAULT_CATEGORIES = [
   { slug: 'geographie', name: 'Géographie', icon: '🌍' },

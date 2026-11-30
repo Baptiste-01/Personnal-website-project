@@ -4,15 +4,15 @@ import {
   IconArrowLeft, IconGamepad, IconUser, IconCheck, IconClock,
   IconTrophy, IconShield, IconZap, IconInfinity, IconSettings,
   IconCopy, IconWifi, IconUsers, IconTarget, IconTemplate
-} from '../../components/Icons'
+} from '../../../../components/Icons'
 import {
   CATEGORY_LABELS, DIFFICULTY_LABELS, ALL_CATEGORIES, CATEGORY_ICONS, DEFAULT_CATEGORY_DIFFICULTIES
-} from '../../types'
-import type { Category, Difficulty, GameSettings, CategoryInfo, PlayerSummary } from '../../types'
-import AudioThemeControls from '../../components/AudioThemeControls'
-import TemplateModal from '../../components/TemplateModal/TemplateModal'
-import ArenaChat from '../../components/ArenaChat/ArenaChat'
-import { soundManager } from '../../utils/sound'
+} from '../../../../types'
+import type { Category, Difficulty, GameSettings, CategoryInfo, PlayerSummary } from '../../../../types'
+import AudioThemeControls from '../../../../components/AudioThemeControls'
+import TemplateModal from '../../../../components/TemplateModal/TemplateModal'
+import ArenaChat from '../../../../components/ArenaChat/ArenaChat'
+import { soundManager } from '../../../../utils/sound'
 import { useArenaSocket } from '../../hooks/useArenaSocket'
 import {
   hasCanonicalCategory,
@@ -23,8 +23,8 @@ import {
   parseDifficultyTimesMap,
   serializeDifficultyTimesMap,
   toggleCanonicalCategory,
-} from '../../utils/tagFilter'
-import { API_URL } from '../../utils/config'
+} from '../../../../utils/tagFilter'
+import { API_URL } from '../../../../utils/config'
 import './Arena.css'
 
 const TIME_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
@@ -52,6 +52,12 @@ function PlayerCard({
   isSelf: boolean
   onToggleReady: () => void
 }) {
+  const [avatarError, setAvatarError] = useState(false)
+
+  useEffect(() => {
+    setAvatarError(false)
+  }, [player.avatarUrl])
+
   return (
     <div
       className={`ap-card ${player.isHost ? 'ap-card--host' : ''} ${player.isReady ? 'ap-card--ready' : 'ap-card--waiting'} ${isSelf ? 'ap-card--self' : ''}`}
@@ -59,7 +65,16 @@ function PlayerCard({
       style={{ animationDelay: `${index * 60}ms` }}
     >
       <div className="ap-avatar">
-        <IconUser />
+        {player.avatarUrl && !avatarError ? (
+          <img
+            src={player.avatarUrl}
+            alt={player.name}
+            className="ap-avatar-img"
+            onError={() => setAvatarError(true)}
+          />
+        ) : (
+          <IconUser />
+        )}
         {player.isHost && (
           <span className="ap-crown" title="Hôte">👑</span>
         )}

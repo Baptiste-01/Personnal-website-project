@@ -1,5 +1,5 @@
 import Elysia from 'elysia'
-import prisma from '../lib/prisma'
+import prisma from '../../../lib/prisma'
 import { roomManager, type GameSettings } from '../ws/roomManager'
 
 interface WsData {
@@ -87,6 +87,22 @@ export const arenaWs = new Elysia()
         case 'join': {
           const playerId = String(msg.playerId || data.playerId || data.query?.playerId || `p_${Math.random().toString(36).slice(2, 9)}`)
           const playerName = String(msg.playerName || data.playerName || data.query?.playerName || 'Anonyme')
+          let avatarUrl: string | null | undefined =
+            typeof msg.avatarUrl === 'string'
+              ? (msg.avatarUrl.trim() || null)
+              : msg.avatarUrl === null
+                ? null
+                : undefined
+
+          if (avatarUrl === undefined && !playerId.startsWith('guest_') && !playerId.startsWith('p_')) {
+            try {
+              const dbUser = await prisma.user.findUnique({
+                where: { id: playerId },
+                select: { avatarUrl: true },
+              })
+              if (dbUser) avatarUrl = dbUser.avatarUrl ?? null
+            } catch {}
+          }
 
           data.playerId = playerId
           data.playerName = playerName
@@ -99,7 +115,7 @@ export const arenaWs = new Elysia()
             }
           }
 
-          const player = room.addOrUpdatePlayer(playerId, playerName, ws)
+          const player = room.addOrUpdatePlayer(playerId, playerName, ws, avatarUrl)
 
           // Send current state to newly joined player
           ws.send(
@@ -322,6 +338,19 @@ export const arenaWs = new Elysia()
 
           const reason = typeof msg.reason === 'string' ? msg.reason.trim() : undefined
           await room.muteQuestion(questionId, reason, player.name)
+          break
+        }
+
+        case 'admin_verify_question': {
+          const playerId = data.playerId
+          if (!playerId) return
+          const player = room.players.get(playerId)
+          if (!player) return
+
+          const questionId = String(msg.questionId || '').trim()
+          if (!questionId) return
+
+          await room.verifyQuestion(questionId, player.name)
           break
         }
       }
