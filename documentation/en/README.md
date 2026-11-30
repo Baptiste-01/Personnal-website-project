@@ -60,6 +60,7 @@ Each commit/task is documented following a standardized format (`Objective`, `Ac
 | **44** | 2026-11-27 | `Workspace` | [Task_44_2026-11-27.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_44_2026-11-27.md) | Profile picture upload and password reset on Profile page |
 | **45** | 2026-11-30 | `Workspace` | [Task_45_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_45_2026-11-30.md) | Fix FlashGuess question image rendering on Safari & player avatars in SpeedSmik |
 | **46** | 2026-11-30 | `Workspace` | [Task_46_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_46_2026-11-30.md) | Modular isolation of SpeedSmik (Frontend, Backend, and dedicated `games/speedsmik.md` docs) |
+| **47** | 2026-11-30 | `Workspace` | [Task_47_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_47_2026-11-30.md) | `feat/codenames-game` branch & full multiplayer Codenames game implementation |
 
 ---
 

@@ -112,6 +112,15 @@ export default function AppSidebar({
       badgeClass: 'as-badge--live',
     },
     {
+      to: '/codenames',
+      label: 'Codenames',
+      shortLabel: 'Codenames',
+      tooltip: 'Codenames — Jeu de déduction en équipe par indices',
+      icon: <IconGamepad />,
+      badge: 'Nouveau',
+      badgeClass: 'as-badge--new',
+    },
+    {
       to: '/games',
       label: 'Jeux',
       shortLabel: 'Jeux',
