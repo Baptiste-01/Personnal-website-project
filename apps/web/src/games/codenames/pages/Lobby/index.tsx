@@ -84,11 +84,24 @@ export default function CodenamesLobby() {
     navigate(`/codenames/${clean}`)
   }
 
+  const handleDeleteRoom = async (roomId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/codenames/rooms/${roomId}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        setRooms(prev => prev.filter(r => r.id !== roomId))
+      }
+    } catch {
+      setError('Impossible de supprimer cette table.')
+    }
+  }
+
   return (
     <div className="cn-page">
       <header className="cn-header">
         <div>
-          <div className="cn-badge">🕵️ Jeu de déduction en équipe</div>
+          <div className="cn-badge">Jeu de déduction en équipe</div>
           <h1 className="cn-title">Codenames — Smik Party</h1>
           <p className="cn-subtitle">
             Faites deviner vos mots secrets à l’aide d’un seul mot-indice et du nombre de cartes associées.
@@ -102,7 +115,7 @@ export default function CodenamesLobby() {
               onClick={handleCreateDemo}
               disabled={creating}
             >
-              🛠️ Démonstration Admin (Bots)
+              Démonstration Admin (Bots)
             </button>
           )}
           <button
@@ -185,13 +198,24 @@ export default function CodenamesLobby() {
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="cn-btn cn-btn--primary cn-btn--sm"
-                    onClick={() => navigate(`/codenames/${r.id}`)}
-                  >
-                    Rejoindre
-                  </button>
+                  <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="cn-btn cn-btn--primary cn-btn--sm"
+                      onClick={() => navigate(`/codenames/${r.id}`)}
+                    >
+                      Rejoindre
+                    </button>
+                    <button
+                      type="button"
+                      className="cn-btn cn-btn--red cn-btn--sm"
+                      onClick={() => handleDeleteRoom(r.id)}
+                      title="Supprimer cette table"
+                      aria-label={`Supprimer ${r.name}`}
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
               ))
             )}

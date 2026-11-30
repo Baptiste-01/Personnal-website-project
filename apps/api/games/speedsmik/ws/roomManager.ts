@@ -1136,6 +1136,14 @@ class RoomManager {
     return room ? room.getActivePlayerCount() : 0
   }
 
+  public forceRemove(id: string) {
+    const room = this.rooms.get(id)
+    if (room) {
+      room.clearAllTimers()
+      this.rooms.delete(id)
+    }
+  }
+
   public removeRoomIfEmpty(id: string) {
     const room = this.rooms.get(id)
     // Only remove if completely empty and no activity for 3 minutes

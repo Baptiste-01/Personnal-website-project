@@ -62,6 +62,8 @@ Each commit/task is documented following a standardized format (`Objective`, `Ac
 | **46** | 2026-11-30 | `Workspace` | [Task_46_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_46_2026-11-30.md) | Modular isolation of SpeedSmik (Frontend, Backend, and dedicated `games/speedsmik.md` docs) |
 | **47** | 2026-11-30 | `Workspace` | [Task_47_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_47_2026-11-30.md) | `feat/codenames-game` branch & full multiplayer Codenames game implementation |
 | **48** | 2026-11-30 | `Workspace` | [Task_48_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_48_2026-11-30.md) | 2-Player Duo Mode & Admin Bot Demonstration for Codenames |
+| **49** | 2026-11-30 | `Workspace` | [Task_49_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_49_2026-11-30.md) | Smik Party Neo-Arcade art direction, card redesign, UX polish & exact clue guess count (Codenames) |
+| **50** | 2026-11-30 | `Workspace` | [Task_50_2026-11-30.md](file:///c:/Users/bapti/Desktop/Moi/Projet-Perso/Personnal-website-project/documentation/en/Task_50_2026-11-30.md) | Codenames number legibility, manual deletion & empty room auto-cleanup (Codenames & SpeedSmik) |
 
 ---
 

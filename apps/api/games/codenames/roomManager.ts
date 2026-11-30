@@ -94,6 +94,7 @@ export class CodenamesRoom {
   createdAt = Date.now()
   lastActivityAt = Date.now()
   private botTimer: ReturnType<typeof setTimeout> | null = null
+  private emptyDeleteTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(id: string, name: string) {
     this.id = id
@@ -130,6 +131,28 @@ export class CodenamesRoom {
     return count
   }
 
+  getHumanPlayerCount(): number {
+    let count = 0
+    for (const p of this.players.values()) {
+      if (p.isConnected && !p.isBot) count++
+    }
+    return count
+  }
+
+  destroy() {
+    this.clearBotTimer()
+    if (this.emptyDeleteTimer) {
+      clearTimeout(this.emptyDeleteTimer)
+      this.emptyDeleteTimer = null
+    }
+    for (const p of this.players.values()) {
+      try {
+        p.ws?.close?.()
+      } catch {}
+    }
+    this.players.clear()
+  }
+
   getRemainingCounts(): { red: number; blue: number } {
     let red = 0
     let blue = 0
@@ -164,6 +187,10 @@ export class CodenamesRoom {
     isAdmin = false
   ): CodenamesPlayer {
     this.touch()
+    if (this.emptyDeleteTimer) {
+      clearTimeout(this.emptyDeleteTimer)
+      this.emptyDeleteTimer = null
+    }
     const existing = this.players.get(playerId)
     if (existing) {
       existing.name = name || existing.name
@@ -207,6 +234,15 @@ export class CodenamesRoom {
       this.ensureHost()
     }
     this.broadcastState()
+
+    if (this.getHumanPlayerCount() === 0) {
+      if (this.emptyDeleteTimer) clearTimeout(this.emptyDeleteTimer)
+      this.emptyDeleteTimer = setTimeout(() => {
+        if (this.getHumanPlayerCount() === 0) {
+          codenamesRoomManager.deleteRoom(this.id)
+        }
+      }, 10_000)
+    }
   }
 
   private ensureHost() {
@@ -419,7 +455,7 @@ export class CodenamesRoom {
     this.currentClue = clue
     this.clueHistory.push(clue)
     this.phase = 'guess'
-    this.guessesRemaining = count <= 0 ? 99 : count + 1
+    this.guessesRemaining = count <= 0 ? 99 : count
 
     const countLabel = count === -1 ? '∞' : String(count)
     this.addLog(
@@ -454,19 +490,10 @@ export class CodenamesRoom {
     card.revealed = true
     card.revealedBy = player.name
 
-    const colorLabel =
-      card.color === 'red'
-        ? 'Rouge'
-        : card.color === 'blue'
-          ? 'Bleue'
-          : card.color === 'assassin'
-            ? 'ASSASSIN'
-            : 'Neutre'
-
     this.addLog(
       'guess',
-      `${player.name} révèle "${card.word}" → ${colorLabel}`,
-      this.currentTurn
+      `${player.name} révèle "${card.word}"`,
+      card.color === 'red' || card.color === 'blue' ? card.color : this.currentTurn
     )
 
     // 1. Assassin check
@@ -477,7 +504,7 @@ export class CodenamesRoom {
         this.winReason = 'assassin'
         this.addLog(
           'win',
-          '💀 Case mortelle révélée ! Défaite en Mode Duo (3 Assassins).',
+          'Case mortelle révélée ! Défaite en Mode Duo (3 Assassins).',
           this.currentTurn
         )
       } else {
@@ -487,7 +514,7 @@ export class CodenamesRoom {
         this.winReason = 'assassin'
         this.addLog(
           'win',
-          `💀 L’Assassin a été révélé ! Victoire immédiate de l’équipe ${winner === 'red' ? 'Rouge' : 'Bleue'} !`,
+          `L’Assassin a été révélé ! Victoire de l’équipe ${winner === 'red' ? '1' : '2'}.`,
           winner
         )
       }
@@ -501,7 +528,7 @@ export class CodenamesRoom {
       this.status = 'finished'
       this.winner = 'red'
       this.winReason = 'cards'
-      this.addLog('win', '🏆 L’équipe Rouge a trouvé tous ses mots !', 'red')
+      this.addLog('win', 'Victoire ! Tous les mots ont été trouvés.', 'red')
       this.broadcastState()
       return { ok: true }
     }
@@ -509,7 +536,7 @@ export class CodenamesRoom {
       this.status = 'finished'
       this.winner = 'blue'
       this.winReason = 'cards'
-      this.addLog('win', '🏆 L’équipe Bleue a trouvé tous ses mots !', 'blue')
+      this.addLog('win', 'Victoire ! Tous les mots ont été trouvés.', 'blue')
       this.broadcastState()
       return { ok: true }
     }
@@ -687,12 +714,12 @@ export class CodenamesRoom {
       }
     }
 
-    ensureSlot('red', 'spymaster', 'bot-red-spy', '🤖 Espion-Rouge')
-    ensureSlot('red', 'operative', 'bot-red-op', '🤖 Agent-Rouge')
-    ensureSlot('blue', 'spymaster', 'bot-blue-spy', '🤖 Espion-Bleu')
-    ensureSlot('blue', 'operative', 'bot-blue-op', '🤖 Agent-Bleu')
+    ensureSlot('red', 'spymaster', 'bot-red-spy', 'Espion-1')
+    ensureSlot('red', 'operative', 'bot-red-op', 'Agent-1')
+    ensureSlot('blue', 'spymaster', 'bot-blue-spy', 'Espion-2')
+    ensureSlot('blue', 'operative', 'bot-blue-op', 'Agent-2')
 
-    this.addLog('system', `🛠️ Démonstration Admin lancée par ${requester.name} avec des bots.`)
+    this.addLog('system', `Démonstration Admin lancée par ${requester.name} avec des bots.`)
     return this.startGame(requesterId)
   }
 
@@ -713,7 +740,7 @@ export class CodenamesRoom {
         if (p.id !== requesterId && p.team === team && p.role === 'spymaster') {
           if (p.isBot) {
             p.role = 'operative'
-            p.name = team === 'red' ? '🤖 Agent-Rouge' : '🤖 Agent-Bleu'
+            p.name = team === 'red' ? 'Agent-1' : 'Agent-2'
           } else {
             return {
               ok: false,
@@ -865,15 +892,24 @@ class CodenamesRoomManager {
   private rooms: Map<string, CodenamesRoom> = new Map()
 
   constructor() {
-    // Cleanup inactive empty rooms every 10 minutes
+    // Cleanup inactive empty rooms every 60 seconds
     setInterval(() => {
       const now = Date.now()
       for (const [id, room] of this.rooms.entries()) {
-        if (room.getActivePlayerCount() === 0 && now - room.lastActivityAt > 30 * 60 * 1000) {
+        if (room.getHumanPlayerCount() === 0 && now - room.lastActivityAt > 60 * 1000) {
+          room.destroy()
           this.rooms.delete(id)
         }
       }
-    }, 10 * 60 * 1000)
+    }, 60 * 1000)
+  }
+
+  deleteRoom(id: string): boolean {
+    const room = this.rooms.get(id)
+    if (!room) return false
+    room.destroy()
+    this.rooms.delete(id)
+    return true
   }
 
   createRoom(name?: string): CodenamesRoom {

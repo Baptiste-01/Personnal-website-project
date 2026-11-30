@@ -32,6 +32,14 @@ export const codenamesRoutes = new Elysia()
     }
     return room.getSummary()
   })
+  .delete('/api/codenames/rooms/:id', ({ params, set }) => {
+    const deleted = codenamesRoomManager.deleteRoom(params.id)
+    if (!deleted) {
+      set.status = 404
+      return { error: 'Table Codenames introuvable.' }
+    }
+    return { ok: true }
+  })
   .ws('/ws/codenames/:roomId', {
     open(ws) {
       const data = ws.data as CodenamesWsData

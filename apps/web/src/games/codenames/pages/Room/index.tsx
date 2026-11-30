@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { API_URL } from '../../../../utils/config'
 import { useCodenamesSocket } from '../../hooks/useCodenamesSocket'
 import type { CodenamesCard, Team } from '../../types'
 import '../../Codenames.css'
@@ -68,6 +69,14 @@ export default function CodenamesRoom() {
     })
   }
 
+  const handleDeleteTable = async () => {
+    if (!roomId) return
+    try {
+      await fetch(`${API_URL}/api/codenames/rooms/${roomId}`, { method: 'DELETE' })
+    } catch {}
+    navigate('/codenames')
+  }
+
   const handleClueSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!clueWord.trim()) return
@@ -107,7 +116,7 @@ export default function CodenamesRoom() {
       <div className={`cn-team-box cn-team-box--${team}`}>
         <div className="cn-team-header">
           <strong style={{ color: isRed ? '#fca5a5' : '#93c5fd', fontSize: '1.05rem' }}>
-            {isRed ? '🔴 Équipe Rouge' : '🔵 Équipe Bleue'}
+            {isRed ? 'Équipe 1' : 'Équipe 2'}
           </strong>
           <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
             <button
@@ -116,14 +125,14 @@ export default function CodenamesRoom() {
               disabled={Boolean(spymaster && spymaster.id !== localPlayer.id)}
               onClick={() => setTeamRole(team, 'spymaster')}
             >
-              {spymaster?.id === localPlayer.id ? '✓ Maître-espion' : 'Devenir Maître-espion'}
+              {spymaster?.id === localPlayer.id ? 'Maître-espion (actif)' : 'Devenir Maître-espion'}
             </button>
             <button
               type="button"
               className={`cn-btn cn-btn--sm cn-btn--${team}`}
               onClick={() => setTeamRole(team, 'operative')}
             >
-              {me?.team === team && me?.role === 'operative' ? '✓ Agent' : 'Rejoindre Agent'}
+              <strong>{me?.team === team && me?.role === 'operative' ? 'Agent (actif)' : 'Rejoindre Agent'}</strong>
             </button>
           </div>
         </div>
@@ -140,7 +149,7 @@ export default function CodenamesRoom() {
                 ) : (
                   <span className="cn-avatar">{spymaster.name.charAt(0).toUpperCase()}</span>
                 )}
-                <span>👁️ {spymaster.name}</span>
+                <span>{spymaster.name}</span>
               </div>
               {spymaster.isHost && <span style={{ fontSize: '0.75rem', color: '#fbbf24' }}>Hôte</span>}
             </div>
@@ -158,7 +167,7 @@ export default function CodenamesRoom() {
               marginTop: '0.4rem',
             }}
           >
-            Agents ({operatives.length})
+            <strong>Agents ({operatives.length})</strong>
           </div>
           {operatives.length === 0 ? (
             <div style={{ fontSize: '0.84rem', color: '#6b7280', fontStyle: 'italic' }}>
@@ -173,7 +182,7 @@ export default function CodenamesRoom() {
                   ) : (
                     <span className="cn-avatar">{p.name.charAt(0).toUpperCase()}</span>
                   )}
-                  <span>🕵️ {p.name}</span>
+                  <strong>{p.name}</strong>
                 </div>
                 {p.isHost && <span style={{ fontSize: '0.75rem', color: '#fbbf24' }}>Hôte</span>}
               </div>
@@ -213,9 +222,9 @@ export default function CodenamesRoom() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <span style={{ fontWeight: 800, fontSize: '1.1rem' }}>{room.name}</span>
               {room.status !== 'lobby' && room.mode === 'duo' && (
-                <span className="cn-badge">👥 Mode Duo (2 joueurs)</span>
+                <span className="cn-badge">Mode Duo (2 joueurs)</span>
               )}
-              {hasBots && <span className="cn-badge">🛠️ Démo Bots</span>}
+              {hasBots && <span className="cn-badge">Démo Bots</span>}
             </div>
             <div style={{ fontSize: '0.78rem', color: connected ? '#34d399' : '#f87171' }}>
               {connected ? `● Connecté (${room.players.length} joueurs)` : '○ Reconnexion...'}
@@ -227,25 +236,25 @@ export default function CodenamesRoom() {
           <div className="cn-scoreboard">
             {(room.mode !== 'duo' || room.startingTeam === 'red') && (
               <div
+                title="Équipe 1"
                 className={`cn-score-pill cn-score-pill--red ${
                   room.status === 'playing' && room.currentTurn === 'red'
                     ? 'cn-score-pill--active'
                     : ''
                 }`}
               >
-                <span>🔴 Rouge</span>
                 <span>{room.redRemaining}</span>
               </div>
             )}
             {(room.mode !== 'duo' || room.startingTeam === 'blue') && (
               <div
+                title="Équipe 2"
                 className={`cn-score-pill cn-score-pill--blue ${
                   room.status === 'playing' && room.currentTurn === 'blue'
                     ? 'cn-score-pill--active'
                     : ''
                 }`}
               >
-                <span>🔵 Bleue</span>
                 <span>{room.blueRemaining}</span>
               </div>
             )}
@@ -258,8 +267,7 @@ export default function CodenamesRoom() {
                   color: '#fca5a5',
                 }}
               >
-                <span>💀 Assassins</span>
-                <span>3</span>
+                <span>Assassins : 3</span>
               </div>
             )}
           </div>
@@ -271,7 +279,7 @@ export default function CodenamesRoom() {
             className="cn-btn cn-btn--secondary cn-btn--sm"
             onClick={handleCopyLink}
           >
-            {copied ? '✓ Lien copié !' : '🔗 Inviter'}
+            {copied ? 'Lien copié !' : 'Inviter'}
           </button>
           {isHost && room.status !== 'lobby' && (
             <button
@@ -280,6 +288,16 @@ export default function CodenamesRoom() {
               onClick={resetToLobby}
             >
               Équipes / Salon
+            </button>
+          )}
+          {(isHost || isAdmin) && (
+            <button
+              type="button"
+              className="cn-btn cn-btn--red cn-btn--sm"
+              onClick={handleDeleteTable}
+              title="Supprimer cette table"
+            >
+              Supprimer
             </button>
           )}
         </div>
@@ -375,7 +393,7 @@ export default function CodenamesRoom() {
                 }}
               >
                 <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#a5b4fc' }}>
-                  🛠️ Démo Admin — Basculer votre rôle :
+                  Démo Admin — Basculer votre rôle :
                 </span>
                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                   <button
@@ -383,28 +401,28 @@ export default function CodenamesRoom() {
                     className="cn-btn cn-btn--sm cn-btn--red"
                     onClick={() => adminSwitchRole('red', 'spymaster')}
                   >
-                    👁️ Espion Rouge
+                    Espion 1
                   </button>
                   <button
                     type="button"
                     className="cn-btn cn-btn--sm cn-btn--red"
                     onClick={() => adminSwitchRole('red', 'operative')}
                   >
-                    🕵️ Agent Rouge
+                    <strong>Agent 1</strong>
                   </button>
                   <button
                     type="button"
                     className="cn-btn cn-btn--sm cn-btn--blue"
                     onClick={() => adminSwitchRole('blue', 'spymaster')}
                   >
-                    👁️ Espion Bleu
+                    Espion 2
                   </button>
                   <button
                     type="button"
                     className="cn-btn cn-btn--sm cn-btn--blue"
                     onClick={() => adminSwitchRole('blue', 'operative')}
                   >
-                    🕵️ Agent Bleu
+                    <strong>Agent 2</strong>
                   </button>
                   {hasBots && (
                     <button
@@ -412,7 +430,7 @@ export default function CodenamesRoom() {
                       className="cn-btn cn-btn--sm cn-btn--secondary"
                       onClick={clearBots}
                     >
-                      🧹 Retirer Bots
+                      Retirer Bots
                     </button>
                   )}
                 </div>
@@ -488,18 +506,24 @@ export default function CodenamesRoom() {
                     </form>
                   ) : (
                     <div style={{ fontWeight: 600 }}>
-                      ⏳ En attente de l’indice du Maître-espion{' '}
-                      <strong style={{ color: room.currentTurn === 'red' ? '#fca5a5' : '#93c5fd' }}>
-                        {room.currentTurn === 'red' ? 'Rouge' : 'Bleu'}
-                      </strong>
+                      En attente de l’indice du{' '}
+                      <span style={{ color: room.currentTurn === 'red' ? '#fca5a5' : '#93c5fd' }}>
+                        Maître-espion
+                      </span>
                       ...
                     </div>
                   )
                 ) : (
                   <>
                     <div className="cn-clue-display">
-                      <span style={{ fontSize: '0.88rem', color: '#9ca3af' }}>
-                        Indice {room.currentTurn === 'red' ? 'Rouge' : 'Bleu'} :
+                      <span
+                        style={{
+                          fontSize: '0.88rem',
+                          fontWeight: 700,
+                          color: room.currentTurn === 'red' ? '#fca5a5' : '#93c5fd',
+                        }}
+                      >
+                        Indice :
                       </span>
                       <span className="cn-clue-word">{room.currentClue?.word}</span>
                       <span className="cn-clue-count">
@@ -524,7 +548,11 @@ export default function CodenamesRoom() {
               </div>
             )}
 
-            <div className="cn-board">
+            <div
+              className={`cn-board ${
+                me?.team ? `cn-board--team-${me.team}` : ''
+              }`}
+            >
               {room.cards.map(card => (
                 <button
                   key={card.index}
@@ -533,14 +561,21 @@ export default function CodenamesRoom() {
                   onClick={() => canGuess && !card.revealed && guessCard(card.index)}
                   className={getCardClassName(card)}
                 >
-                  <span>{card.word}</span>
+                  <span className="cn-card-index">
+                    #{String(card.index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="cn-card-word">{card.word}</span>
                   {card.revealed && (
                     <span className="cn-card-tag">
-                      {card.color === 'assassin' ? '💀 ASSASSIN' : card.revealedBy || 'Révélée'}
+                      {card.color === 'assassin' ? (
+                        'ASSASSIN'
+                      ) : (
+                        <strong>{card.revealedBy || 'Révélée'}</strong>
+                      )}
                     </span>
                   )}
                   {!card.revealed && card.color === 'assassin' && (
-                    <span className="cn-card-tag">💀 ASSASSIN</span>
+                    <span className="cn-card-tag">ASSASSIN</span>
                   )}
                 </button>
               ))}
@@ -549,33 +584,55 @@ export default function CodenamesRoom() {
 
           <aside className="cn-side-stack">
             <div className="cn-panel">
-              <h3 className="cn-panel-title">👥 Équipes</h3>
+              <h3 className="cn-panel-title">Équipes</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.85rem' }}>
                 <div>
-                  <strong style={{ color: '#fca5a5' }}>🔴 Rouge :</strong>{' '}
+                  <span style={{ color: '#fca5a5', fontWeight: 700 }}>Équipe 1 : </span>
                   {room.players
                     .filter(p => p.team === 'red')
-                    .map(p => `${p.role === 'spymaster' ? '👁️ ' : ''}${p.name}`)
-                    .join(', ')}
+                    .map((p, idx) => (
+                      <span key={p.id}>
+                        {idx > 0 ? ', ' : ''}
+                        {p.role === 'operative' ? <strong>{p.name}</strong> : p.name}
+                      </span>
+                    ))}
                 </div>
                 <div>
-                  <strong style={{ color: '#93c5fd' }}>🔵 Bleue :</strong>{' '}
+                  <span style={{ color: '#93c5fd', fontWeight: 700 }}>Équipe 2 : </span>
                   {room.players
                     .filter(p => p.team === 'blue')
-                    .map(p => `${p.role === 'spymaster' ? '👁️ ' : ''}${p.name}`)
-                    .join(', ')}
+                    .map((p, idx) => (
+                      <span key={p.id}>
+                        {idx > 0 ? ', ' : ''}
+                        {p.role === 'operative' ? <strong>{p.name}</strong> : p.name}
+                      </span>
+                    ))}
                 </div>
                 {me && (
-                  <div style={{ marginTop: '0.25rem', color: '#a5b4fc', fontWeight: 600 }}>
-                    Votre rôle : {me.role === 'spymaster' ? '👁️ Maître-espion' : '🕵️ Agent'} (
-                    {me.team === 'red' ? 'Rouge' : me.team === 'blue' ? 'Bleue' : 'Spectateur'})
+                  <div
+                    style={{
+                      marginTop: '0.25rem',
+                      color:
+                        me.team === 'red'
+                          ? '#fca5a5'
+                          : me.team === 'blue'
+                            ? '#93c5fd'
+                            : '#a5b4fc',
+                    }}
+                  >
+                    Votre rôle :{' '}
+                    {me.role === 'spymaster' ? (
+                      'Maître-espion'
+                    ) : (
+                      <strong>Agent</strong>
+                    )}
                   </div>
                 )}
               </div>
             </div>
 
             <div className="cn-panel">
-              <h3 className="cn-panel-title">📜 Journal de mission</h3>
+              <h3 className="cn-panel-title">Journal de mission</h3>
               <div className="cn-log-list">
                 {room.logs.slice().reverse().map(log => (
                   <div
