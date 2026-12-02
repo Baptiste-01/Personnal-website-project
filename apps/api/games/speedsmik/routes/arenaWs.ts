@@ -9,12 +9,24 @@ interface WsData {
   playerName?: string
 }
 
+const emptyArenaTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function cancelEmptyArenaTimer(arenaId: string) {
+  const timer = emptyArenaTimers.get(arenaId)
+  if (timer) {
+    clearTimeout(timer)
+    emptyArenaTimers.delete(arenaId)
+  }
+}
+
 export const arenaWs = new Elysia()
   .ws('/ws/arena/:arenaId', {
     open(ws) {
       const data = ws.data as WsData
       const arenaId = data.params.arenaId
       if (!arenaId) return
+
+      cancelEmptyArenaTimer(arenaId)
 
       if (data.query?.playerId) {
         data.playerId = data.query.playerId
@@ -403,5 +415,27 @@ export const arenaWs = new Elysia()
           },
         })
         .catch(() => {})
+
+      // Auto-delete user-created arenas when 0 players remain after a 15s grace period
+      if (activeCount === 0) {
+        cancelEmptyArenaTimer(arenaId)
+        const timer = setTimeout(async () => {
+          emptyArenaTimers.delete(arenaId)
+          const currentRoom = roomManager.get(arenaId)
+          if (currentRoom && currentRoom.getActivePlayerCount() > 0) return
+
+          try {
+            const dbArena = await prisma.arena.findUnique({ where: { id: arenaId } })
+            if (dbArena && dbArena.name !== 'Arène Principale') {
+              await prisma.arena.delete({ where: { id: arenaId } })
+              roomManager.forceRemove(arenaId)
+              console.log(`🧹 [SpeedSmik] Arène vide "${dbArena.name}" (${arenaId}) supprimée automatiquement.`)
+            }
+          } catch {
+            // Ignore if already deleted
+          }
+        }, 15_000)
+        emptyArenaTimers.set(arenaId, timer)
+      }
     },
   })

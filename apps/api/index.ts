@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import { cors } from '@elysiajs/cors'
 import { speedsmikRoutes } from './games/speedsmik'
+import { codenamesRoutes } from './games/codenames'
 import { authRoute } from './routes/auth'
 import { adminUsersRoute } from './routes/adminUsers'
 import prisma from './lib/prisma'
@@ -62,6 +63,7 @@ const app = new Elysia()
   .use(authRoute)
   .use(adminUsersRoute)
   .use(speedsmikRoutes)
+  .use(codenamesRoutes)
 
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000
 const hostname = process.env.HOST || '0.0.0.0'
