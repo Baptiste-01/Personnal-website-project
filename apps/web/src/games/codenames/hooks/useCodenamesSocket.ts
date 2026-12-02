@@ -4,6 +4,7 @@ import { getLocalPlayer } from '../../speedsmik'
 import type {
   CodenamesChatMessage,
   CodenamesRoomState,
+  CodenamesSettings,
   Role,
   Team,
 } from '../types'
@@ -115,6 +116,14 @@ export function useCodenamesSocket(roomId: string | undefined) {
     send({ type: 'randomize_teams' })
   }, [send])
 
+  const updateSettings = useCallback(
+    (settings: Partial<CodenamesSettings>) => {
+      setError(null)
+      send({ type: 'update_settings', settings })
+    },
+    [send]
+  )
+
   const startGame = useCallback(() => {
     setError(null)
     send({ type: 'start_game' })
@@ -183,6 +192,7 @@ export function useCodenamesSocket(roomId: string | undefined) {
     localPlayer: playerRef.current,
     setTeamRole,
     randomizeTeams,
+    updateSettings,
     startGame,
     submitClue,
     guessCard,

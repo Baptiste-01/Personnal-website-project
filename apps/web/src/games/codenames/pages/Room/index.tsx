@@ -18,6 +18,7 @@ export default function CodenamesRoom() {
     localPlayer,
     setTeamRole,
     randomizeTeams,
+    updateSettings,
     startGame,
     submitClue,
     guessCard,
@@ -108,8 +109,12 @@ export default function CodenamesRoom() {
 
   const renderTeamRoster = (team: Team) => {
     const teamPlayers = room?.players.filter(p => p.team === team) || []
-    const spymaster = teamPlayers.find(p => p.role === 'spymaster')
+    const spymasters = teamPlayers.filter(p => p.role === 'spymaster')
     const operatives = teamPlayers.filter(p => p.role === 'operative')
+    const maxSpies = room?.settings?.maxSpymastersPerTeam ?? 1
+    const maxOps = room?.settings?.maxOperativesPerTeam ?? 4
+    const isMeSpy = spymasters.some(p => p.id === localPlayer.id)
+    const isMeOp = operatives.some(p => p.id === localPlayer.id)
     const isRed = team === 'red'
 
     return (
@@ -122,41 +127,44 @@ export default function CodenamesRoom() {
             <button
               type="button"
               className={`cn-btn cn-btn--sm cn-btn--${team}`}
-              disabled={Boolean(spymaster && spymaster.id !== localPlayer.id)}
+              disabled={!isMeSpy && spymasters.length >= maxSpies}
               onClick={() => setTeamRole(team, 'spymaster')}
             >
-              {spymaster?.id === localPlayer.id ? 'Maître-espion (actif)' : 'Devenir Maître-espion'}
+              {isMeSpy ? 'Maître-espion (actif)' : 'Devenir Maître-espion'}
             </button>
             <button
               type="button"
               className={`cn-btn cn-btn--sm cn-btn--${team}`}
+              disabled={!isMeOp && operatives.length >= maxOps}
               onClick={() => setTeamRole(team, 'operative')}
             >
-              <strong>{me?.team === team && me?.role === 'operative' ? 'Agent (actif)' : 'Rejoindre Agent'}</strong>
+              <strong>{isMeOp ? 'Agent (actif)' : 'Rejoindre Agent'}</strong>
             </button>
           </div>
         </div>
 
         <div className="cn-player-list">
           <div style={{ fontSize: '0.78rem', color: '#9ca3af', textTransform: 'uppercase' }}>
-            Maître-espion
+            Maîtres-espions ({spymasters.length}/{maxSpies})
           </div>
-          {spymaster ? (
-            <div className="cn-player-chip">
-              <div className="cn-player-chip-left">
-                {spymaster.avatar ? (
-                  <img src={spymaster.avatar} alt="" className="cn-avatar" />
-                ) : (
-                  <span className="cn-avatar">{spymaster.name.charAt(0).toUpperCase()}</span>
-                )}
-                <span>{spymaster.name}</span>
-              </div>
-              {spymaster.isHost && <span style={{ fontSize: '0.75rem', color: '#fbbf24' }}>Hôte</span>}
-            </div>
-          ) : (
+          {spymasters.length === 0 ? (
             <div style={{ fontSize: '0.84rem', color: '#6b7280', fontStyle: 'italic' }}>
               Aucun Maître-espion
             </div>
+          ) : (
+            spymasters.map(spymaster => (
+              <div key={spymaster.id} className="cn-player-chip">
+                <div className="cn-player-chip-left">
+                  {spymaster.avatar ? (
+                    <img src={spymaster.avatar} alt="" className="cn-avatar" />
+                  ) : (
+                    <span className="cn-avatar">{spymaster.name.charAt(0).toUpperCase()}</span>
+                  )}
+                  <span>{spymaster.name}</span>
+                </div>
+                {spymaster.isHost && <span style={{ fontSize: '0.75rem', color: '#fbbf24' }}>Hôte</span>}
+              </div>
+            ))
           )}
 
           <div
@@ -167,7 +175,7 @@ export default function CodenamesRoom() {
               marginTop: '0.4rem',
             }}
           >
-            <strong>Agents ({operatives.length})</strong>
+            <strong>Agents ({operatives.length}/{maxOps})</strong>
           </div>
           {operatives.length === 0 ? (
             <div style={{ fontSize: '0.84rem', color: '#6b7280', fontStyle: 'italic' }}>
@@ -223,6 +231,9 @@ export default function CodenamesRoom() {
               <span style={{ fontWeight: 800, fontSize: '1.1rem' }}>{room.name}</span>
               {room.status !== 'lobby' && room.mode === 'duo' && (
                 <span className="cn-badge">Mode Duo (2 joueurs)</span>
+              )}
+              {room.settings?.hellMode && (
+                <span className="cn-badge cn-badge--hell">Mode Enfer</span>
               )}
               {hasBots && <span className="cn-badge">Démo Bots</span>}
             </div>
@@ -317,6 +328,97 @@ export default function CodenamesRoom() {
           <div className="cn-teams-setup">
             {renderTeamRoster('red')}
             {renderTeamRoster('blue')}
+          </div>
+
+          <div className="cn-panel cn-settings-panel">
+            <div className="cn-settings-header">
+              <div>
+                <strong>Paramètres de la partie</strong>
+                <span className="cn-settings-sub">
+                  {(isHost || isAdmin)
+                    ? 'Configurez les rôles, la taille de la grille et la difficulté.'
+                    : 'Seul l’hôte peut modifier ces paramètres.'}
+                </span>
+              </div>
+              {room.settings?.hellMode && (
+                <span className="cn-badge cn-badge--hell">Mode Enfer actif</span>
+              )}
+            </div>
+
+            <div className="cn-settings-grid">
+              <label className="cn-setting-item">
+                <span>Espions / équipe</span>
+                <select
+                  className="cn-select"
+                  disabled={!isHost && !isAdmin}
+                  value={room.settings?.maxSpymastersPerTeam ?? 1}
+                  onChange={e => updateSettings({ maxSpymastersPerTeam: Number(e.target.value) })}
+                >
+                  {[1, 2, 3].map(n => (
+                    <option key={n} value={n}>
+                      {n} espion{n > 1 ? 's' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="cn-setting-item">
+                <span>Agents / équipe</span>
+                <select
+                  className="cn-select"
+                  disabled={!isHost && !isAdmin}
+                  value={room.settings?.maxOperativesPerTeam ?? 4}
+                  onChange={e => updateSettings({ maxOperativesPerTeam: Number(e.target.value) })}
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                    <option key={n} value={n}>
+                      {n} agent{n > 1 ? 's' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="cn-setting-item">
+                <span>Cartes à trouver / équipe</span>
+                <select
+                  className="cn-select"
+                  disabled={!isHost && !isAdmin}
+                  value={room.settings?.cardsPerTeam ?? 8}
+                  onChange={e => updateSettings({ cardsPerTeam: Number(e.target.value) })}
+                >
+                  {[5, 6, 7, 8, 9, 10, 11, 12, 14, 15].map(n => {
+                    const hell = Boolean(room.settings?.hellMode)
+                    const minTotal = hell
+                      ? n * 2 +
+                        Math.max(
+                          Math.max(2, Math.round(n * 0.25)) * 3,
+                          Math.round(n * 1.1)
+                        ) +
+                        Math.max(2, Math.round(n * 0.25))
+                      : n * 2 + 1 + Math.max(4, Math.round(n * 0.75))
+                    const gridTotal =
+                      [25, 30, 36, 42, 49, 56, 64].find(t => t >= minTotal) ?? 64
+                    return (
+                      <option key={n} value={n}>
+                        {n} cartes (grille {gridTotal})
+                      </option>
+                    )
+                  })}
+                </select>
+              </label>
+
+              <div className="cn-setting-item">
+                <span>Mode Enfer (cartes mortelles +)</span>
+                <button
+                  type="button"
+                  disabled={!isHost && !isAdmin}
+                  className={`cn-btn cn-btn--sm ${room.settings?.hellMode ? 'cn-btn--hell' : 'cn-btn--secondary'}`}
+                  onClick={() => updateSettings({ hellMode: !room.settings?.hellMode })}
+                >
+                  {room.settings?.hellMode ? 'Enfer : ACTIVÉ' : 'Enfer : Désactivé'}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="cn-panel" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
@@ -493,7 +595,10 @@ export default function CodenamesRoom() {
                         onChange={e => setClueCount(Number(e.target.value))}
                         aria-label="Nombre de cartes liées"
                       >
-                        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+                        {Array.from(
+                          { length: Math.max(9, room.settings?.cardsPerTeam ?? 8) + 1 },
+                          (_, n) => n
+                        ).map(n => (
                           <option key={n} value={n}>
                             {n} carte{n > 1 ? 's' : ''}
                           </option>
@@ -552,6 +657,9 @@ export default function CodenamesRoom() {
               className={`cn-board ${
                 me?.team ? `cn-board--team-${me.team}` : ''
               }`}
+              style={{
+                gridTemplateColumns: `repeat(${room.gridColumns || 5}, minmax(0, 1fr))`,
+              }}
             >
               {room.cards.map(card => (
                 <button

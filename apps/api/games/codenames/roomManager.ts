@@ -44,6 +44,13 @@ export interface GameLogEntry {
   timestamp: number
 }
 
+export interface CodenamesSettings {
+  maxSpymastersPerTeam: number
+  maxOperativesPerTeam: number
+  cardsPerTeam: number
+  hellMode: boolean
+}
+
 export interface PublicRoomSummary {
   id: string
   name: string
@@ -90,7 +97,14 @@ export class CodenamesRoom {
   winReason: 'cards' | 'assassin' | null = null
   logs: GameLogEntry[] = []
   clueHistory: Clue[] = []
-  maxPlayers = 16
+  maxPlayers = 10
+  settings: CodenamesSettings = {
+    maxSpymastersPerTeam: 1,
+    maxOperativesPerTeam: 4,
+    cardsPerTeam: 8,
+    hellMode: false,
+  }
+  gridColumns = 5
   createdAt = Date.now()
   lastActivityAt = Date.now()
   private botTimer: ReturnType<typeof setTimeout> | null = null
@@ -256,6 +270,95 @@ export class CodenamesRoom {
     }
   }
 
+  private computeGridLayout(mode: 'classic' | 'duo') {
+    const teamCards = this.settings.cardsPerTeam
+    const activeCards = mode === 'duo' ? teamCards : teamCards * 2
+
+    const presets = [
+      { total: 25, cols: 5 },
+      { total: 30, cols: 6 },
+      { total: 36, cols: 6 },
+      { total: 42, cols: 7 },
+      { total: 49, cols: 7 },
+      { total: 56, cols: 8 },
+      { total: 64, cols: 8 },
+    ]
+
+    if (this.settings.hellMode) {
+      const targetNeutrals = Math.max(2, Math.round(teamCards * 0.25))
+      const minAssassins = Math.max(targetNeutrals * 3, Math.round(teamCards * 1.1))
+      const minTotal = activeCards + minAssassins + targetNeutrals
+      const chosen = presets.find(p => p.total >= minTotal) ?? presets[presets.length - 1]!
+      const remaining = chosen.total - activeCards
+      const neutrals = Math.min(targetNeutrals, Math.max(1, Math.floor(remaining * 0.2)))
+      const assassins = remaining - neutrals
+
+      return {
+        totalCards: chosen.total,
+        columns: chosen.cols,
+        teamCards,
+        assassins,
+        neutrals,
+      }
+    }
+
+    const assassins = mode === 'duo' ? 3 : 1
+    const minNeutrals = Math.max(4, Math.round(teamCards * 0.75))
+    const minTotal = activeCards + assassins + minNeutrals
+    const chosen = presets.find(p => p.total >= minTotal) ?? presets[presets.length - 1]!
+    const neutrals = chosen.total - activeCards - assassins
+
+    return {
+      totalCards: chosen.total,
+      columns: chosen.cols,
+      teamCards,
+      assassins,
+      neutrals,
+    }
+  }
+
+  updateSettings(
+    requesterId: string,
+    partial: Partial<CodenamesSettings>
+  ): { ok: boolean; error?: string } {
+    this.touch()
+    const requester = this.players.get(requesterId)
+    if (!requester?.isHost && !requester?.isAdmin) {
+      return { ok: false, error: 'Seul l’hôte peut modifier les paramètres.' }
+    }
+    if (this.status !== 'lobby') {
+      return { ok: false, error: 'Les paramètres ne peuvent être modifiés que dans le salon.' }
+    }
+
+    const clampInt = (val: unknown, min: number, max: number, fallback: number) => {
+      const n = Number(val)
+      if (!Number.isFinite(n)) return fallback
+      return Math.max(min, Math.min(max, Math.round(n)))
+    }
+
+    const next: CodenamesSettings = {
+      maxSpymastersPerTeam:
+        partial.maxSpymastersPerTeam !== undefined
+          ? clampInt(partial.maxSpymastersPerTeam, 1, 3, this.settings.maxSpymastersPerTeam)
+          : this.settings.maxSpymastersPerTeam,
+      maxOperativesPerTeam:
+        partial.maxOperativesPerTeam !== undefined
+          ? clampInt(partial.maxOperativesPerTeam, 1, 8, this.settings.maxOperativesPerTeam)
+          : this.settings.maxOperativesPerTeam,
+      cardsPerTeam:
+        partial.cardsPerTeam !== undefined
+          ? clampInt(partial.cardsPerTeam, 4, 15, this.settings.cardsPerTeam)
+          : this.settings.cardsPerTeam,
+      hellMode:
+        partial.hellMode !== undefined ? Boolean(partial.hellMode) : this.settings.hellMode,
+    }
+
+    this.settings = next
+    this.maxPlayers = (next.maxSpymastersPerTeam + next.maxOperativesPerTeam) * 2
+    this.broadcastState()
+    return { ok: true }
+  }
+
   setTeamRole(
     playerId: string,
     team: Team | null,
@@ -266,13 +369,25 @@ export class CodenamesRoom {
     if (!player) return { ok: false, error: 'Joueur introuvable.' }
 
     if (team && role === 'spymaster') {
-      const taken = Array.from(this.players.values()).find(
+      const currentSpies = Array.from(this.players.values()).filter(
         p => p.id !== playerId && p.isConnected && p.team === team && p.role === 'spymaster'
       )
-      if (taken) {
+      if (currentSpies.length >= this.settings.maxSpymastersPerTeam) {
         return {
           ok: false,
-          error: `${taken.name} est déjà Maître-espion de l'équipe ${team === 'red' ? 'Rouge' : 'Bleue'}.`,
+          error: `Le nombre maximum de Maîtres-espions (${this.settings.maxSpymastersPerTeam}) est atteint pour l'équipe ${team === 'red' ? '1' : '2'}.`,
+        }
+      }
+    }
+
+    if (team && (!role || role === 'operative')) {
+      const currentOps = Array.from(this.players.values()).filter(
+        p => p.id !== playerId && p.isConnected && p.team === team && p.role === 'operative'
+      )
+      if (currentOps.length >= this.settings.maxOperativesPerTeam) {
+        return {
+          ok: false,
+          error: `Le nombre maximum d'Agents (${this.settings.maxOperativesPerTeam}) est atteint pour l'équipe ${team === 'red' ? '1' : '2'}.`,
         }
       }
     }
@@ -346,24 +461,23 @@ export class CodenamesRoom {
           : 'blue'
     const otherTeam: Team = startingTeam === 'red' ? 'blue' : 'red'
 
-    const selectedWords = shuffle(CODENAMES_WORDS).slice(0, 25)
+    const layout = this.computeGridLayout(this.mode)
+    this.gridColumns = layout.columns
+
+    const selectedWords = shuffle(CODENAMES_WORDS).slice(0, layout.totalCards)
     let colors: CardColor[]
-    let duoTargetCount = 9
     if (this.mode === 'duo') {
-      duoTargetCount = Math.random() < 0.5 ? 10 : 11
-      const duoAssassins = 3
-      const duoNeutrals = 25 - duoTargetCount - duoAssassins
       colors = shuffle([
-        ...Array<CardColor>(duoTargetCount).fill(startingTeam),
-        ...Array<CardColor>(duoNeutrals).fill('neutral'),
-        ...Array<CardColor>(duoAssassins).fill('assassin'),
+        ...Array<CardColor>(layout.teamCards).fill(startingTeam),
+        ...Array<CardColor>(layout.neutrals).fill('neutral'),
+        ...Array<CardColor>(layout.assassins).fill('assassin'),
       ])
     } else {
       colors = shuffle([
-        ...Array<CardColor>(9).fill(startingTeam),
-        ...Array<CardColor>(8).fill(otherTeam),
-        ...Array<CardColor>(7).fill('neutral'),
-        'assassin',
+        ...Array<CardColor>(layout.teamCards).fill(startingTeam),
+        ...Array<CardColor>(layout.teamCards).fill(otherTeam),
+        ...Array<CardColor>(layout.neutrals).fill('neutral'),
+        ...Array<CardColor>(layout.assassins).fill('assassin'),
       ])
     }
 
@@ -383,11 +497,12 @@ export class CodenamesRoom {
     this.winner = null
     this.winReason = null
     this.clueHistory = []
+    const hellSuffix = this.settings.hellMode ? ` — Mode Enfer (${layout.assassins} cartes mortelles)` : ''
     this.addLog(
       'system',
       this.mode === 'duo'
-        ? `Nouvelle partie en Mode Duo (sans bot) ! L'équipe ${startingTeam === 'red' ? 'Rouge' : 'Bleue'} doit découvrir ${duoTargetCount} mots tout en évitant les 3 Assassins.`
-        : `Nouvelle partie ! L'équipe ${startingTeam === 'red' ? 'Rouge' : 'Bleue'} commence (9 mots).`,
+        ? `Nouvelle partie en Mode Duo (sans bot) ! L'équipe ${startingTeam === 'red' ? '1' : '2'} doit découvrir ${layout.teamCards} mots en évitant ${layout.assassins} cartes mortelles${this.settings.hellMode ? ' (Mode Enfer)' : ''}.`
+        : `Nouvelle partie ! L'équipe ${startingTeam === 'red' ? '1' : '2'} commence (${layout.teamCards} mots par équipe${hellSuffix}).`,
       startingTeam
     )
     this.broadcastState()
@@ -440,8 +555,12 @@ export class CodenamesRoom {
       }
     }
 
-    if (!Number.isInteger(count) || count < -1 || count > 9) {
-      return { ok: false, error: 'Le nombre de cartes liées doit être entre 0 et 9 (ou ∞).' }
+    const maxClueCount = Math.max(9, this.settings.cardsPerTeam)
+    if (!Number.isInteger(count) || count < -1 || count > maxClueCount) {
+      return {
+        ok: false,
+        error: `Le nombre de cartes liées doit être entre 0 et ${maxClueCount} (ou ∞).`,
+      }
     }
 
     const clue: Clue = {
@@ -499,12 +618,13 @@ export class CodenamesRoom {
     // 1. Assassin check
     if (card.color === 'assassin') {
       if (this.mode === 'duo') {
+        const assassinCount = this.cards.filter(c => c.color === 'assassin').length
         this.status = 'finished'
         this.winner = null
         this.winReason = 'assassin'
         this.addLog(
           'win',
-          'Case mortelle révélée ! Défaite en Mode Duo (3 Assassins).',
+          `Case mortelle révélée ! Défaite en Mode Duo (${assassinCount} cartes mortelles).`,
           this.currentTurn
         )
       } else {
@@ -828,6 +948,8 @@ export class CodenamesRoom {
         name: this.name,
         status: this.status,
         mode: this.mode,
+        settings: this.settings,
+        gridColumns: this.gridColumns,
         startingTeam: this.startingTeam,
         currentTurn: this.currentTurn,
         phase: this.phase,

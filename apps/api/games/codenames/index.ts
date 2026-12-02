@@ -97,6 +97,12 @@ export const codenamesRoutes = new Elysia()
           break
         }
 
+        case 'update_settings': {
+          const res = room.updateSettings(playerId, msg.settings ?? {})
+          if (!res.ok && res.error) sendError(ws, res.error)
+          break
+        }
+
         case 'start_game': {
           const res = room.startGame(playerId)
           if (!res.ok && res.error) sendError(ws, res.error)

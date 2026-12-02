@@ -39,11 +39,20 @@ export interface GameLogEntry {
   timestamp: number
 }
 
+export interface CodenamesSettings {
+  maxSpymastersPerTeam: number
+  maxOperativesPerTeam: number
+  cardsPerTeam: number
+  hellMode: boolean
+}
+
 export interface CodenamesRoomState {
   id: string
   name: string
   status: RoomStatus
   mode: 'classic' | 'duo'
+  settings: CodenamesSettings
+  gridColumns: number
   startingTeam: Team
   currentTurn: Team
   phase: TurnPhase
