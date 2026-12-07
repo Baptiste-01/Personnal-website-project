@@ -117,6 +117,131 @@
   --color-accent2-glow: rgba(6, 182, 212, 0.30);
 }
 
+/* ─── Theme: Emerald / Matrix ─── */
+[data-theme="emerald"] {
+  --color-bg-primary: #04100c;
+  --color-bg-secondary: #081c15;
+  --color-bg-card: #0d281f;
+  --color-bg-card-hover: #13362a;
+  --color-bg-elevated: #194536;
+
+  --color-border: rgba(16, 185, 129, 0.18);
+  --color-border-hover: rgba(16, 185, 129, 0.42);
+
+  --color-text-primary: #ecfdf5;
+  --color-text-secondary: #86efac;
+  --color-text-muted: #4d9a73;
+
+  --color-accent: #10b981;
+  --color-accent-hover: #34d399;
+  --color-accent-dark: #059669;
+  --color-accent-subtle: rgba(16, 185, 129, 0.14);
+  --color-accent-glow: rgba(16, 185, 129, 0.34);
+
+  --color-accent2: #14b8a6;
+  --color-accent2-glow: rgba(20, 184, 166, 0.25);
+}
+
+/* ─── Theme: Crimson / Arcade Fire ─── */
+[data-theme="crimson"] {
+  --color-bg-primary: #120608;
+  --color-bg-secondary: #1d0a0e;
+  --color-bg-card: #280f14;
+  --color-bg-card-hover: #36141b;
+  --color-bg-elevated: #451a23;
+
+  --color-border: rgba(239, 68, 68, 0.20);
+  --color-border-hover: rgba(239, 68, 68, 0.45);
+
+  --color-text-primary: #fef2f2;
+  --color-text-secondary: #fca5a5;
+  --color-text-muted: #9f5b5b;
+
+  --color-accent: #ef4444;
+  --color-accent-hover: #f87171;
+  --color-accent-dark: #dc2626;
+  --color-accent-subtle: rgba(239, 68, 68, 0.15);
+  --color-accent-glow: rgba(239, 68, 68, 0.35);
+
+  --color-accent2: #f97316;
+  --color-accent2-glow: rgba(249, 115, 22, 0.25);
+}
+
+/* ─── Theme: Amber / Gold Rush ─── */
+[data-theme="amber"] {
+  --color-bg-primary: #110d05;
+  --color-bg-secondary: #1c1608;
+  --color-bg-card: #261e0c;
+  --color-bg-card-hover: #332811;
+  --color-bg-elevated: #423316;
+
+  --color-border: rgba(245, 158, 11, 0.20);
+  --color-border-hover: rgba(245, 158, 11, 0.45);
+
+  --color-text-primary: #fffbeb;
+  --color-text-secondary: #fcd34d;
+  --color-text-muted: #9e8143;
+
+  --color-accent: #f59e0b;
+  --color-accent-hover: #fbbf24;
+  --color-accent-dark: #d97706;
+  --color-accent-subtle: rgba(245, 158, 11, 0.15);
+  --color-accent-glow: rgba(245, 158, 11, 0.34);
+
+  --color-accent2: #eab308;
+  --color-accent2-glow: rgba(234, 179, 8, 0.25);
+}
+
+/* ─── Theme: Ocean / Deep Cyan ─── */
+[data-theme="ocean"] {
+  --color-bg-primary: #041018;
+  --color-bg-secondary: #081a26;
+  --color-bg-card: #0c2434;
+  --color-bg-card-hover: #113045;
+  --color-bg-elevated: #163d57;
+
+  --color-border: rgba(6, 182, 212, 0.20);
+  --color-border-hover: rgba(6, 182, 212, 0.45);
+
+  --color-text-primary: #ecfeff;
+  --color-text-secondary: #67e8f9;
+  --color-text-muted: #4b8a9c;
+
+  --color-accent: #06b6d4;
+  --color-accent-hover: #22d3ee;
+  --color-accent-dark: #0891b2;
+  --color-accent-subtle: rgba(6, 182, 212, 0.15);
+  --color-accent-glow: rgba(6, 182, 212, 0.35);
+
+  --color-accent2: #3b82f6;
+  --color-accent2-glow: rgba(59, 130, 246, 0.26);
+}
+
+/* ─── Theme: Sunset / Coral Horizon ─── */
+[data-theme="sunset"] {
+  --color-bg-primary: #130914;
+  --color-bg-secondary: #1e0e20;
+  --color-bg-card: #2a142d;
+  --color-bg-card-hover: #381b3b;
+  --color-bg-elevated: #47224a;
+
+  --color-border: rgba(249, 115, 22, 0.20);
+  --color-border-hover: rgba(249, 115, 22, 0.45);
+
+  --color-text-primary: #fff7ed;
+  --color-text-secondary: #fdba74;
+  --color-text-muted: #a16f85;
+
+  --color-accent: #f97316;
+  --color-accent-hover: #fb923c;
+  --color-accent-dark: #ea580c;
+  --color-accent-subtle: rgba(249, 115, 22, 0.15);
+  --color-accent-glow: rgba(249, 115, 22, 0.34);
+
+  --color-accent2: #ec4899;
+  --color-accent2-glow: rgba(236, 72, 153, 0.26);
+}
+
 /* ─── Reset ─── */
 *,
 *::before,

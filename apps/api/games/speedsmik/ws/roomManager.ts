@@ -1,5 +1,12 @@
 import prisma from '../../../lib/prisma'
-import { buildWhereClause, getCanonicalCategoryKey, normalizeDifficulty, shuffle } from '../routes/questions'
+import {
+  buildWhereClause,
+  deduplicateQuestions,
+  getCanonicalCategoryKey,
+  getQuestionSignature,
+  normalizeDifficulty,
+  shuffle,
+} from '../routes/questions'
 import { mutedQuestionsStore } from '../lib/mutedQuestions'
 import { verifiedQuestionsStore } from '../lib/verifiedQuestions'
 
@@ -285,6 +292,8 @@ export class GameRoom {
   public timer: any = null
   public revealTimeout: any = null
   public lastActiveAt = Date.now()
+  public dbMetadataLoaded = false
+  public hasCustomSettings = false
 
   public settings: GameSettings = {
     categories: ['mythologie', 'capitale', 'geographie', 'histoire', 'sciences'],
@@ -347,8 +356,10 @@ export class GameRoom {
   }
 
   public getCurrentQuestion(): QuestionData | null {
-    if (this.questions.length === 0) return null
-    return this.questions[this.currentRoundIndex % this.questions.length] ?? null
+    if (this.questions.length === 0 || this.currentRoundIndex >= this.questions.length) {
+      return null
+    }
+    return this.questions[this.currentRoundIndex] ?? null
   }
 
   public isQuestionSpeedrun(q: QuestionData | null): boolean {
@@ -731,6 +742,9 @@ export class GameRoom {
       loadedQuestions = FALLBACK_QUESTIONS.filter(q => !mutedQuestionsStore.isMuted(q))
     }
 
+    // Deduplicate questions by ID and content signature so the same question never appears twice in one game
+    loadedQuestions = deduplicateQuestions(loadedQuestions)
+
     this.questions = shuffle(loadedQuestions)
     this.status = 'playing'
 
@@ -748,7 +762,7 @@ export class GameRoom {
     })
 
     // Start round 0 after a short transition buffer (500ms)
-    setTimeout(() => {
+    this.revealTimeout = setTimeout(() => {
       if (this.status === 'playing') {
         this.startRound(0)
       }
@@ -760,7 +774,24 @@ export class GameRoom {
   public startRound(roundIndex: number) {
     this.clearAllTimers()
     this.status = 'playing'
-    this.currentRoundIndex = roundIndex
+
+    const askedIds = new Set(this.askedQuestions.map(aq => aq.id))
+    const askedSigs = new Set(this.askedQuestions.map(aq => getQuestionSignature(aq)))
+
+    let nextIndex = roundIndex
+    while (nextIndex < this.questions.length) {
+      const candidate = this.questions[nextIndex]
+      if (
+        candidate &&
+        !askedIds.has(candidate.id) &&
+        !askedSigs.has(getQuestionSignature(candidate))
+      ) {
+        break
+      }
+      nextIndex++
+    }
+
+    this.currentRoundIndex = nextIndex
 
     const q = this.getCurrentQuestion()
     if (!q) {
@@ -768,9 +799,7 @@ export class GameRoom {
       return
     }
 
-    if (!this.askedQuestions.some(aq => aq.id === q.id)) {
-      this.askedQuestions.push(q)
-    }
+    this.askedQuestions.push(q)
 
     const isSpeedrun = this.isQuestionSpeedrun(q)
     const roundTime = isSpeedrun ? this.getQuestionSpeedrunTime(q) : this.settings.timePerRound
@@ -788,8 +817,8 @@ export class GameRoom {
     }
 
     const nextQ =
-      this.questions.length > 0
-        ? this.questions[(roundIndex + 1) % this.questions.length] ?? null
+      roundIndex + 1 < this.questions.length
+        ? this.questions[roundIndex + 1] ?? null
         : null
 
     // Broadcast round info (ANTI-CHEAT: NO answers sent!)
@@ -924,6 +953,7 @@ export class GameRoom {
   }
 
   public endRound() {
+    if (this.status !== 'playing') return
     this.clearAllTimers()
     this.status = 'reveal'
 

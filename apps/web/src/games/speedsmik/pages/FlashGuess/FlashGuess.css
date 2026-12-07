@@ -217,7 +217,7 @@
 /* End-game asked questions review list */
 .fg-asked-questions { margin: 28px 0 24px; text-align: left; }
 .fg-asked-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
-.fg-asked-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: var(--radius-md); background: rgba(15, 23, 42, 0.72); border: 1px solid var(--color-border); transition: border-color var(--transition-fast), background var(--transition-fast); }
+.fg-asked-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: var(--radius-md); background: rgba(15, 23, 42, 0.72); border: 1px solid var(--color-border); transition: border-color var(--transition-fast), background var(--transition-fast); }
 .fg-asked-card--verified { border-color: rgba(34, 197, 94, 0.45); background: rgba(20, 83, 45, 0.18); }
 .fg-asked-card--suspect { border-color: rgba(245, 158, 11, 0.45); background: rgba(120, 53, 15, 0.18); }
 .fg-asked-main { flex: 1; min-width: 0; }
@@ -239,6 +239,12 @@
 .fg-admin-verify-btn:disabled { opacity: 0.65; cursor: default; }
 .fg-admin-suspect-btn { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
 .fg-admin-suspect-btn:hover:not(:disabled) { background: rgba(245, 158, 11, 0.25); transform: translateY(-1px); }
+.fg-suspect-reason-box { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(245, 158, 11, 0.2); }
+.fg-suspect-reason-input { width: 100%; resize: vertical; padding: 8px 12px; border-radius: var(--radius-md); background: rgba(2, 6, 23, 0.75); border: 1px solid rgba(245, 158, 11, 0.35); color: var(--color-text-primary); font-family: var(--font-body); font-size: 13px; line-height: 1.4; }
+.fg-suspect-reason-input:focus { outline: none; border-color: #fbbf24; }
+.fg-suspect-reason-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.fg-suspect-cancel-btn { padding: 7px 12px; font-size: 12px; font-weight: 600; font-family: var(--font-body); border-radius: var(--radius-md); cursor: pointer; background: rgba(148, 163, 184, 0.12); color: var(--color-text-secondary); border: 1px solid rgba(148, 163, 184, 0.25); }
+.fg-suspect-cancel-btn:hover { background: rgba(148, 163, 184, 0.22); }
 .fg-admin-suspect-btn.is-active,
 .fg-admin-suspect-btn:disabled { opacity: 0.65; cursor: default; }
 

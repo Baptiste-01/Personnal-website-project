@@ -1022,6 +1022,7 @@ export const importRoute = new Elysia({ prefix: '/admin' })
         difficulty?: string
         hint?: string | null
         imageUrl?: string | null
+        tags?: string[]
         unmute?: boolean
       }
 
@@ -1039,6 +1040,9 @@ export const importRoute = new Elysia({ prefix: '/admin' })
             ...(b.difficulty ? { difficulty: b.difficulty.trim().toLowerCase() } : {}),
             ...(b.hint !== undefined ? { hint: b.hint } : {}),
             ...(b.imageUrl !== undefined ? { imageUrl: b.imageUrl } : {}),
+            ...(Array.isArray(b.tags)
+              ? { tags: Array.from(new Set(b.tags.map(t => t.trim().toLowerCase()).filter(Boolean))) }
+              : {}),
           },
         })
       } catch {

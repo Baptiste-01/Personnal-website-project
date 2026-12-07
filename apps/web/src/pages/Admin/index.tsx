@@ -135,6 +135,8 @@ export default function Admin() {
     acceptedAnswers: '',
     category: 'geographie',
     difficulty: 'moyen',
+    imageUrl: '',
+    tags: '',
     unmuteOnSave: true,
   })
   const [savingEdit, setSavingEdit] = useState(false)
@@ -248,6 +250,8 @@ export default function Admin() {
           : q.answer,
       category: q.category || 'geographie',
       difficulty: q.difficulty || 'moyen',
+      imageUrl: q.imageUrl ?? '',
+      tags: q.tags && q.tags.length > 0 ? q.tags.join(', ') : '',
       unmuteOnSave: true,
     })
   }
@@ -275,6 +279,14 @@ export default function Admin() {
       if (!answersArr.includes(trimmedAns)) {
         answersArr.unshift(trimmedAns)
       }
+      const tagsArr = Array.from(
+        new Set(
+          editForm.tags
+            .split(',')
+            .map(t => t.trim().toLowerCase())
+            .filter(Boolean)
+        )
+      )
 
       const res = await fetch(`${API}/admin/questions/${editingQuestion.id}`, {
         method: 'PUT',
@@ -285,6 +297,8 @@ export default function Admin() {
           acceptedAnswers: answersArr,
           category: editForm.category,
           difficulty: editForm.difficulty,
+          imageUrl: editForm.imageUrl.trim() || null,
+          tags: tagsArr,
           unmute: editForm.unmuteOnSave,
         }),
       })
@@ -365,7 +379,8 @@ export default function Admin() {
           a.toLowerCase().includes(searchLower)
         )
         const matchReason = q.reason?.toLowerCase().includes(searchLower)
-        if (!matchText && !matchAns && !matchVar && !matchReason) return false
+        const matchTag = q.tags?.some(t => t.toLowerCase().includes(searchLower))
+        if (!matchText && !matchAns && !matchVar && !matchReason && !matchTag) return false
       }
       return true
     })
@@ -1536,6 +1551,18 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
                 </div>
 
                 <div className="admin-suspended-card-body">
+                  {q.imageUrl && (
+                    <div
+                      className="preview-img-wrapper"
+                      style={{ marginBottom: '0.75rem', maxWidth: '320px' }}
+                      onClick={() => setPreviewModalImage(q.imageUrl ?? null)}
+                      title="Cliquer pour agrandir"
+                    >
+                      <img src={q.imageUrl} alt="Illustration de la question" className="preview-card-img" />
+                      <span className="preview-img-zoom-hint">🔍 Zoom</span>
+                    </div>
+                  )}
+
                   <p className="admin-suspended-question-text">{q.text}</p>
 
                   <div className="admin-suspended-answers-box">
@@ -1550,6 +1577,17 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
                         <div className="admin-answer-tags">
                           {q.acceptedAnswers.map((ans, idx) => (
                             <span key={idx} className="admin-answer-tag">{ans}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {q.tags && q.tags.length > 0 && (
+                      <div className="admin-answer-item admin-answer-item--tags">
+                        <span className="admin-answer-label">Tags :</span>
+                        <div className="admin-answer-tags">
+                          {q.tags.map((tag, idx) => (
+                            <span key={idx} className="admin-tag-chip">#{tag}</span>
                           ))}
                         </div>
                       </div>
@@ -1675,6 +1713,88 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="admin-form-group">
+            <label className="admin-form-label">
+              Image (URL)
+              <span className="admin-form-help"> (optionnel — laisser vide pour retirer)</span>
+            </label>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <input
+                type="text"
+                className="admin-form-input"
+                style={{ flex: 1 }}
+                value={editForm.imageUrl}
+                onChange={e => setEditForm(prev => ({ ...prev, imageUrl: e.target.value }))}
+                placeholder="https://..."
+              />
+              {editForm.imageUrl && (
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => setEditForm(prev => ({ ...prev, imageUrl: '' }))}
+                  title="Supprimer l'image"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            {editForm.imageUrl.trim() && (
+              <div
+                className="preview-img-wrapper"
+                style={{ marginTop: '0.6rem', maxWidth: '280px' }}
+                onClick={() => setPreviewModalImage(editForm.imageUrl.trim())}
+                title="Cliquer pour agrandir"
+              >
+                <img
+                  src={editForm.imageUrl.trim()}
+                  alt="Aperçu de l'image"
+                  className="preview-card-img"
+                />
+                <span className="preview-img-zoom-hint">🔍 Zoom</span>
+              </div>
+            )}
+          </div>
+
+          <div className="admin-form-group">
+            <label className="admin-form-label">
+              Tags
+              <span className="admin-form-help"> (séparés par une virgule)</span>
+            </label>
+            <input
+              type="text"
+              className="admin-form-input"
+              value={editForm.tags}
+              onChange={e => setEditForm(prev => ({ ...prev, tags: e.target.value }))}
+              placeholder="Ex: europe, capitale, drapeau"
+            />
+            {stats?.topTags && stats.topTags.length > 0 && (
+              <div className="admin-modal-tags-suggestions">
+                {stats.topTags.slice(0, 18).map(({ tag }) => {
+                  const currentTags = editForm.tags
+                    .split(',')
+                    .map(t => t.trim().toLowerCase())
+                    .filter(Boolean)
+                  const isSelected = currentTags.includes(tag.toLowerCase())
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      className={`admin-tag-chip admin-tag-chip--btn ${isSelected ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        const next = isSelected
+                          ? currentTags.filter(t => t !== tag.toLowerCase())
+                          : [...currentTags, tag.toLowerCase()]
+                        setEditForm(prev => ({ ...prev, tags: next.join(', ') }))
+                      }}
+                    >
+                      #{tag}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           <div className="admin-form-checkbox-row">

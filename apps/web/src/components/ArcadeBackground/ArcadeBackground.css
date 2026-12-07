@@ -138,6 +138,16 @@
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
 }
 
+.arcade-bg-scene--codenames .ab-mario-block-anchor {
+  right: auto;
+  left: clamp(320px, 24vw, 440px);
+  top: 120px;
+}
+
+.app-shell--sidebar-collapsed .arcade-bg-scene--codenames .ab-mario-block-anchor {
+  left: clamp(140px, 14vw, 240px);
+}
+
 @keyframes blockFloat {
   0% {
     transform: translateY(0);
@@ -335,6 +345,51 @@
   100% {
     opacity: 0;
     transform: translateX(70px);
+  }
+}
+
+/* Codenames Parade: Diverse Pixel Characters Running Left-to-Right */
+.ab-codenames-parade {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  height: 52px;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.ab-parade-runner {
+  position: absolute;
+  bottom: 0;
+  left: -60px;
+  opacity: 0.72;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  animation-name: paradeRunAcross;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.ab-parade-runner svg {
+  animation: paradeRunBob 0.22s ease-in-out infinite alternate;
+}
+
+@keyframes paradeRunAcross {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(100vw + 120px));
+  }
+}
+
+@keyframes paradeRunBob {
+  0% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(-4px) rotate(2deg);
   }
 }
 
@@ -734,11 +789,145 @@
   }
 }
 
+/* ─── Layer 6C: CODENAMES VARIANT — Tactical Grapple-Rappel Infiltration at Top-Right Side ─── */
+.ab-codenames-spy-zone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(220px, 20vw, 290px);
+  height: 440px;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.ab-grapple-cable {
+  position: absolute;
+  top: 0;
+  bottom: 315px;
+  right: 62px;
+  width: 3px;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.15) 0%,
+    rgba(239, 68, 68, 0.75) 55%,
+    rgba(56, 189, 248, 0.9) 100%
+  );
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+}
+
+.ab-spy-obstacle {
+  position: absolute;
+  right: 36px;
+  bottom: -40px;
+  z-index: 2;
+  pointer-events: none;
+  animation: spyObstacleSweep 2.6s linear forwards;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+}
+
+@keyframes spyObstacleSweep {
+  0% {
+    bottom: -40px;
+  }
+  100% {
+    bottom: 440px;
+  }
+}
+
+.ab-spy-obstacle--security-laser {
+  filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.85));
+}
+
+.ab-spy-obstacle--recon-drone {
+  filter: drop-shadow(0 0 8px rgba(248, 113, 113, 0.65));
+}
+
+.ab-spy-obstacle--cipher-mine {
+  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.8));
+}
+
+.ab-spy-obstacle--searchlight {
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.7));
+}
+
+.ab-rappel-hero {
+  position: absolute;
+  top: 110px;
+  right: 38px;
+  width: 52px;
+  height: 68px;
+  z-index: 5;
+  pointer-events: none;
+  transform-origin: 50% 0%;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.7));
+}
+
+.ab-rappel-hero--evade-pullup {
+  animation: heroRappelPullup 0.65s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+.ab-rappel-hero--evade-swing {
+  animation: heroRappelSwing 0.65s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+@keyframes heroRappelPullup {
+  0% {
+    transform: translate(0, 0) scaleY(1);
+  }
+  30% {
+    transform: translate(-18px, -34px) scaleY(0.92) rotate(-8deg);
+  }
+  65% {
+    transform: translate(-24px, -40px) scaleY(0.9) rotate(-12deg);
+  }
+  100% {
+    transform: translate(0, 0) scaleY(1) rotate(0deg);
+  }
+}
+
+@keyframes heroRappelSwing {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  28% {
+    transform: translate(-48px, -18px) rotate(18deg);
+  }
+  55% {
+    transform: translate(-64px, -24px) rotate(24deg);
+  }
+  82% {
+    transform: translate(-20px, -6px) rotate(8deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.ab-rappel-hero-sprite {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 50% 0%;
+  animation: heroRopeSway 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes heroRopeSway {
+  0% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(3deg);
+  }
+}
+
 /* ─── Responsive adjustments ─── */
 @media (max-width: 900px) {
   .ab-combat-bottom-left,
   .ab-bottom-runner-zone,
-  .ab-vertical-wall-zone {
+  .ab-vertical-wall-zone,
+  .ab-codenames-spy-zone,
+  .ab-codenames-parade {
     display: none;
   }
 

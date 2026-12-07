@@ -7,6 +7,14 @@ import {
 } from '../../components/Icons'
 import { API_URL } from '../../utils/config'
 import {
+  AVAILABLE_THEMES,
+  DEFAULT_CUSTOM_THEME,
+  PRESET_THEME_PALETTES,
+  buildCustomCssVars,
+  themeManager,
+} from '../../utils/theme'
+import type { CustomThemeConfig, ThemeId } from '../../utils/theme'
+import {
   fetchMyTemplates, deleteTemplate, updateTemplate, cloneTemplate
 } from '../../utils/templateApi'
 import { TemplateCategoriesPreview } from '../../components/TemplateModal/TemplateModal'
@@ -47,6 +55,18 @@ export default function Profile() {
   const [isSavingPassword, setIsSavingPassword] = useState(false)
   const [passwordMsg, setPasswordMsg] = useState('')
   const [passwordErr, setPasswordErr] = useState('')
+
+  // Theme & Custom Theme Builder state
+  const [currentTheme, setCurrentTheme] = useState<ThemeId>(themeManager.getTheme())
+  const [customDraft, setCustomDraft] = useState<CustomThemeConfig>(themeManager.getCustomTheme())
+  const [themeMsg, setThemeMsg] = useState('')
+
+  useEffect(() => {
+    const unsub = themeManager.subscribe(t => {
+      setCurrentTheme(t)
+    })
+    return () => unsub()
+  }, [])
 
   useEffect(() => {
     document.title = 'Mon Profil — Smik Party'
@@ -559,10 +579,152 @@ export default function Profile() {
           </section>
         )}
 
-        {/* ─── TAB 3: ACCOUNT SETTINGS (AVATAR & PASSWORD) ─── */}
+        {/* ─── TAB 3: ACCOUNT SETTINGS (THEME, AVATAR & PASSWORD) ─── */}
         {activeTab === 'settings' && (
           <section className="profile-settings fade-in">
             <div className="profile-settings-grid">
+              {/* Theme & Customizer Card */}
+              <div className="profile-settings-card profile-settings-card--full">
+                <div className="profile-theme-header">
+                  <div>
+                    <h2 className="section-title">🎨 Thème & Apparence</h2>
+                    <p className="profile-settings-desc">
+                      Choisissez un thème prédéfini ou créez votre propre palette de couleurs.
+                    </p>
+                  </div>
+                </div>
+
+                {themeMsg && (
+                  <div className="template-alert template-alert--success fade-in" style={{ margin: '0 0 8px 0' }}>
+                    <IconCheck /> {themeMsg}
+                  </div>
+                )}
+
+                <div className="profile-theme-presets">
+                  {AVAILABLE_THEMES.map(t => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`profile-theme-chip ${currentTheme === t.id ? 'active' : ''}`}
+                      onClick={() => {
+                        themeManager.setTheme(t.id)
+                        setThemeMsg(`Thème "${t.name}" activé !`)
+                        setTimeout(() => setThemeMsg(''), 2500)
+                      }}
+                    >
+                      <span className="profile-theme-dot" style={{ backgroundColor: t.color }} />
+                      <span>{t.icon} {t.name}</span>
+                    </button>
+                  ))}
+                  {themeManager.hasSavedCustomTheme() && (
+                    <button
+                      type="button"
+                      className={`profile-theme-chip ${currentTheme === 'custom' ? 'active' : ''}`}
+                      onClick={() => {
+                        themeManager.setTheme('custom')
+                        setThemeMsg('Thème personnalisé activé !')
+                        setTimeout(() => setThemeMsg(''), 2500)
+                      }}
+                    >
+                      <span className="profile-theme-dot" style={{ backgroundColor: customDraft.accent }} />
+                      <span>🎨 Perso</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="profile-custom-theme-box">
+                  <div className="profile-custom-theme-top">
+                    <h3>✨ Créer mon thème personnalisé</h3>
+                    <button
+                      type="button"
+                      className="profile-btn-secondary"
+                      onClick={() => {
+                        const base =
+                          currentTheme !== 'custom'
+                            ? PRESET_THEME_PALETTES[currentTheme]
+                            : DEFAULT_CUSTOM_THEME
+                        setCustomDraft({ ...base })
+                      }}
+                    >
+                      Copier la palette actuelle
+                    </button>
+                  </div>
+
+                  <div className="profile-custom-theme-layout">
+                    <div className="profile-color-grid">
+                      {(
+                        [
+                          { key: 'accent', label: 'Accent principal' },
+                          { key: 'accent2', label: 'Accent secondaire' },
+                          { key: 'bgPrimary', label: 'Fond principal' },
+                          { key: 'bgCard', label: 'Fond des cartes' },
+                          { key: 'textPrimary', label: 'Texte principal' },
+                        ] as const
+                      ).map(field => (
+                        <label key={field.key} className="profile-color-item">
+                          <span className="profile-color-label">{field.label}</span>
+                          <div className="profile-color-input-wrap">
+                            <input
+                              type="color"
+                              value={customDraft[field.key]}
+                              onChange={e =>
+                                setCustomDraft(prev => ({ ...prev, [field.key]: e.target.value }))
+                              }
+                              aria-label={field.label}
+                            />
+                            <span className="profile-color-hex">{customDraft[field.key].toUpperCase()}</span>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+
+                    <div
+                      className="profile-theme-preview"
+                      style={buildCustomCssVars(customDraft) as React.CSSProperties}
+                    >
+                      <div className="profile-theme-preview-card">
+                        <div className="profile-theme-preview-head">
+                          <span className="profile-theme-preview-badge">Aperçu en direct</span>
+                          <span className="profile-theme-preview-dot" />
+                        </div>
+                        <strong>Smik Party — Ma Palette</strong>
+                        <p>Voici le rendu des cartes, textes et bordures.</p>
+                        <div className="profile-theme-preview-actions">
+                          <span className="profile-theme-preview-btn">Bouton principal</span>
+                          <span className="profile-theme-preview-pill">Secondaire</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="profile-settings-actions">
+                    <button
+                      type="button"
+                      className="profile-btn-primary"
+                      onClick={() => {
+                        themeManager.setCustomTheme(customDraft, true)
+                        setThemeMsg('Thème personnalisé enregistré et appliqué !')
+                        setTimeout(() => setThemeMsg(''), 3000)
+                      }}
+                    >
+                      Enregistrer & Appliquer
+                    </button>
+                    <button
+                      type="button"
+                      className="profile-btn-danger"
+                      onClick={() => {
+                        themeManager.resetCustomTheme()
+                        setCustomDraft({ ...DEFAULT_CUSTOM_THEME })
+                        setThemeMsg('Thème personnalisé réinitialisé.')
+                        setTimeout(() => setThemeMsg(''), 3000)
+                      }}
+                    >
+                      Réinitialiser
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               {/* Avatar Card */}
               <div className="profile-settings-card">
                 <h2 className="section-title">📷 Photo de profil</h2>

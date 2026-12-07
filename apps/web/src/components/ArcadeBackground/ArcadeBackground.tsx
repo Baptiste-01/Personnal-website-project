@@ -1,14 +1,40 @@
 import { useState, useEffect, useRef } from 'react'
 import './ArcadeBackground.css'
 
-export type ArcadeBackgroundVariant = 'home' | 'speedsmik'
+export type ArcadeBackgroundVariant = 'home' | 'speedsmik' | 'codenames'
 
 interface ActiveObstacle {
   id: number
   type: string
 }
 
-type SaltoVariant = 'frontflip' | 'backflip'
+interface ActiveParadeRunner {
+  id: number
+  type: string
+  durationSec: number
+}
+
+const PARADE_CHARACTER_TYPES = [
+  'red-spy',
+  'blue-agent',
+  'gold-courier',
+  'purple-operative',
+  'cyber-knight',
+  'emerald-hacker',
+  'orange-medic',
+  'pink-synth',
+]
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+type SaltoVariant = 'frontflip' | 'backflip' | 'pullup' | 'swing'
 
 interface ArcadeBackgroundProps {
   variant?: ArcadeBackgroundVariant
@@ -16,6 +42,7 @@ interface ArcadeBackgroundProps {
 
 export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundProps) {
   const [obstacles, setObstacles] = useState<ActiveObstacle[]>([])
+  const [paradeRunners, setParadeRunners] = useState<ActiveParadeRunner[]>([])
   const [jumpVariant, setJumpVariant] = useState<SaltoVariant | null>(null)
   const nextId = useRef(1)
   const isMounted = useRef(true)
@@ -23,12 +50,19 @@ export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundP
   useEffect(() => {
     isMounted.current = true
     setObstacles([])
+    setParadeRunners([])
     setJumpVariant(null)
     const timers: Array<ReturnType<typeof setTimeout>> = []
 
     const horizontalPool = ['beetle', 'pipe', 'spikes', 'pit']
     const verticalPool = ['wall-spikes', 'wall-pipe', 'wall-drone', 'wall-laser']
-    const obstaclePool = variant === 'speedsmik' ? verticalPool : horizontalPool
+    const codenamesPool = ['security-laser', 'recon-drone', 'cipher-mine', 'searchlight']
+    const obstaclePool =
+      variant === 'speedsmik'
+        ? verticalPool
+        : variant === 'codenames'
+          ? codenamesPool
+          : horizontalPool
 
     const spawnObstacle = () => {
       if (!isMounted.current) return
@@ -40,11 +74,14 @@ export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundP
       // 1. Mount obstacle
       setObstacles(prev => [...prev.slice(-3), newObs])
 
-      // 2. Trigger synchronized salto jump as obstacle approaches the hero
-      const jumpDelay = variant === 'speedsmik' ? 820 : 350
+      // 2. Trigger synchronized evasion as obstacle approaches the hero
+      const jumpDelay = variant === 'speedsmik' ? 820 : variant === 'codenames' ? 1560 : 350
       const jumpTimer = setTimeout(() => {
         if (!isMounted.current) return
-        const v: SaltoVariant = Math.random() > 0.5 ? 'frontflip' : 'backflip'
+        const v: SaltoVariant =
+          variant === 'codenames'
+            ? (Math.random() > 0.5 ? 'pullup' : 'swing')
+            : (Math.random() > 0.5 ? 'frontflip' : 'backflip')
         setJumpVariant(v)
 
         // Reset jump after completion (650ms duration)
@@ -72,6 +109,32 @@ export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundP
     // Initial launch after 1s
     const initTimer = setTimeout(spawnObstacle, 1000)
     timers.push(initTimer)
+
+    // Randomized runner parade for Codenames
+    if (variant === 'codenames') {
+      let bag = shuffleArray(PARADE_CHARACTER_TYPES)
+      const spawnRunner = () => {
+        if (!isMounted.current) return
+        if (bag.length === 0) bag = shuffleArray(PARADE_CHARACTER_TYPES)
+        const type = bag.pop()!
+        const runnerId = nextId.current++
+        const durationSec = 11 + Math.random() * 4 // 11s - 15s
+
+        setParadeRunners(prev => [...prev.slice(-10), { id: runnerId, type, durationSec }])
+
+        const cleanRunnerTimer = setTimeout(() => {
+          if (!isMounted.current) return
+          setParadeRunners(prev => prev.filter(r => r.id !== runnerId))
+        }, durationSec * 1000 + 300)
+        timers.push(cleanRunnerTimer)
+
+        const nextRunnerDelay = 1400 + Math.random() * 1400
+        timers.push(setTimeout(spawnRunner, nextRunnerDelay))
+      }
+
+      timers.push(setTimeout(spawnRunner, 150))
+      timers.push(setTimeout(spawnRunner, 1100))
+    }
 
     return () => {
       isMounted.current = false
@@ -236,6 +299,153 @@ export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundP
               <rect x="5" y="23" width="13" height="1" fill="#090514" />
             </svg>
           </div>
+        </div>
+      ) : variant === 'codenames' ? (
+        /* Codenames: Randomized Diverse Pixel Characters Running Left-to-Right along Bottom */
+        <div className="ab-codenames-parade">
+          {paradeRunners.map(runner => (
+            <div
+              key={runner.id}
+              className="ab-parade-runner"
+              style={{ animationDuration: `${runner.durationSec}s` }}
+            >
+              {runner.type === 'red-spy' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="5" y="1" width="7" height="2" fill="#991b1b" />
+                  <rect x="3" y="3" width="11" height="1" fill="#ef4444" />
+                  <rect x="5" y="4" width="7" height="4" fill="#fed7aa" />
+                  <rect x="9" y="5" width="3" height="1" fill="#0f172a" />
+                  <rect x="4" y="8" width="8" height="6" fill="#dc2626" />
+                  <rect x="2" y="9" width="3" height="4" fill="#991b1b" />
+                  <rect x="12" y="9" width="3" height="2" fill="#dc2626" />
+                  <rect x="14" y="10" width="2" height="2" fill="#fed7aa" />
+                  <rect x="3" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="9" y="14" width="4" height="4" fill="#0f172a" />
+                  <rect x="2" y="18" width="4" height="2" fill="#020617" />
+                  <rect x="10" y="18" width="5" height="2" fill="#020617" />
+                </svg>
+              )}
+
+              {runner.type === 'blue-agent' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="5" y="1" width="7" height="3" fill="#1d4ed8" />
+                  <rect x="4" y="3" width="9" height="2" fill="#2563eb" />
+                  <rect x="5" y="5" width="7" height="3" fill="#fed7aa" />
+                  <rect x="8" y="5" width="4" height="2" fill="#0f172a" />
+                  <rect x="9" y="5" width="3" height="1" fill="#38bdf8" />
+                  <rect x="1" y="6" width="4" height="2" fill="#38bdf8" />
+                  <rect x="4" y="8" width="8" height="6" fill="#1e40af" />
+                  <rect x="6" y="9" width="4" height="3" fill="#3b82f6" />
+                  <rect x="12" y="9" width="3" height="2" fill="#38bdf8" />
+                  <rect x="3" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="9" y="14" width="4" height="4" fill="#0f172a" />
+                  <rect x="2" y="18" width="4" height="2" fill="#38bdf8" />
+                  <rect x="10" y="18" width="5" height="2" fill="#38bdf8" />
+                </svg>
+              )}
+
+              {runner.type === 'gold-courier' && (
+                <svg viewBox="0 0 20 22" width="36" height="42" shapeRendering="crispEdges">
+                  <rect x="5" y="1" width="7" height="3" fill="#78350f" />
+                  <rect x="4" y="3" width="8" height="2" fill="#92400e" />
+                  <rect x="5" y="4" width="7" height="4" fill="#fed7aa" />
+                  <rect x="9" y="5" width="2" height="1" fill="#0f172a" />
+                  <rect x="4" y="8" width="8" height="6" fill="#eab308" />
+                  <rect x="6" y="9" width="4" height="4" fill="#ca8a04" />
+                  <rect x="12" y="10" width="3" height="2" fill="#fed7aa" />
+                  <rect x="14" y="11" width="5" height="4" fill="#334155" />
+                  <rect x="16" y="12" width="2" height="1" fill="#38bdf8" />
+                  <rect x="3" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="9" y="14" width="4" height="4" fill="#0f172a" />
+                  <rect x="2" y="18" width="4" height="2" fill="#ffffff" />
+                  <rect x="10" y="18" width="5" height="2" fill="#ffffff" />
+                </svg>
+              )}
+
+              {runner.type === 'purple-operative' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="5" y="1" width="7" height="3" fill="#4c1d95" />
+                  <rect x="4" y="3" width="9" height="2" fill="#6d28d9" />
+                  <rect x="5" y="5" width="7" height="3" fill="#fed7aa" />
+                  <rect x="9" y="5" width="2" height="1" fill="#f43f5e" />
+                  <rect x="1" y="5" width="4" height="2" fill="#a855f7" />
+                  <rect x="4" y="8" width="8" height="6" fill="#581c87" />
+                  <rect x="6" y="9" width="4" height="3" fill="#7c3aed" />
+                  <rect x="3" y="14" width="4" height="4" fill="#2e1065" />
+                  <rect x="9" y="14" width="4" height="4" fill="#1e1b4b" />
+                  <rect x="2" y="18" width="4" height="2" fill="#a855f7" />
+                  <rect x="10" y="18" width="5" height="2" fill="#a855f7" />
+                </svg>
+              )}
+
+              {runner.type === 'cyber-knight' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="6" y="0" width="3" height="2" fill="#38bdf8" />
+                  <rect x="4" y="2" width="8" height="5" fill="#94a3b8" />
+                  <rect x="8" y="4" width="5" height="1" fill="#38bdf8" />
+                  <rect x="9" y="4" width="3" height="1" fill="#ffffff" />
+                  <rect x="4" y="7" width="8" height="6" fill="#cbd5e1" />
+                  <rect x="7" y="8" width="3" height="3" fill="#06b6d4" />
+                  <rect x="12" y="8" width="4" height="2" fill="#38bdf8" />
+                  <rect x="3" y="13" width="4" height="5" fill="#64748b" />
+                  <rect x="9" y="13" width="4" height="5" fill="#475569" />
+                  <rect x="2" y="18" width="4" height="2" fill="#06b6d4" />
+                  <rect x="10" y="18" width="5" height="2" fill="#06b6d4" />
+                </svg>
+              )}
+
+              {runner.type === 'emerald-hacker' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="4" y="1" width="9" height="4" fill="#15803d" />
+                  <rect x="3" y="3" width="10" height="2" fill="#22c55e" />
+                  <rect x="5" y="5" width="7" height="3" fill="#fed7aa" />
+                  <rect x="8" y="5" width="4" height="2" fill="#052e16" />
+                  <rect x="9" y="5" width="3" height="1" fill="#4ade80" />
+                  <rect x="4" y="8" width="8" height="6" fill="#166534" />
+                  <rect x="6" y="9" width="4" height="3" fill="#22c55e" />
+                  <rect x="12" y="10" width="3" height="2" fill="#4ade80" />
+                  <rect x="3" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="9" y="14" width="4" height="4" fill="#0f172a" />
+                  <rect x="2" y="18" width="4" height="2" fill="#4ade80" />
+                  <rect x="10" y="18" width="5" height="2" fill="#4ade80" />
+                </svg>
+              )}
+
+              {runner.type === 'orange-medic' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="5" y="1" width="7" height="3" fill="#ea580c" />
+                  <rect x="4" y="3" width="9" height="2" fill="#f97316" />
+                  <rect x="5" y="5" width="7" height="3" fill="#fed7aa" />
+                  <rect x="9" y="5" width="3" height="1" fill="#0f172a" />
+                  <rect x="1" y="8" width="3" height="5" fill="#f8fafc" />
+                  <rect x="2" y="9" width="1" height="3" fill="#ef4444" />
+                  <rect x="4" y="8" width="8" height="6" fill="#f8fafc" />
+                  <rect x="6" y="9" width="4" height="3" fill="#f97316" />
+                  <rect x="3" y="14" width="4" height="4" fill="#334155" />
+                  <rect x="9" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="2" y="18" width="4" height="2" fill="#f97316" />
+                  <rect x="10" y="18" width="5" height="2" fill="#f97316" />
+                </svg>
+              )}
+
+              {runner.type === 'pink-synth' && (
+                <svg viewBox="0 0 18 22" width="34" height="42" shapeRendering="crispEdges">
+                  <rect x="4" y="1" width="8" height="3" fill="#db2777" />
+                  <rect x="6" y="0" width="5" height="2" fill="#f472b6" />
+                  <rect x="5" y="4" width="7" height="4" fill="#fed7aa" />
+                  <rect x="8" y="5" width="5" height="2" fill="#0f172a" />
+                  <rect x="9" y="5" width="4" height="1" fill="#f472b6" />
+                  <rect x="4" y="8" width="8" height="6" fill="#be185d" />
+                  <rect x="6" y="9" width="4" height="3" fill="#ec4899" />
+                  <rect x="12" y="9" width="3" height="2" fill="#f472b6" />
+                  <rect x="3" y="14" width="4" height="4" fill="#1e293b" />
+                  <rect x="9" y="14" width="4" height="4" fill="#0f172a" />
+                  <rect x="2" y="18" width="4" height="2" fill="#f472b6" />
+                  <rect x="10" y="18" width="5" height="2" fill="#f472b6" />
+                </svg>
+              )}
+            </div>
+          ))}
         </div>
       ) : (
         /* Home Combat: Martial Arts Gi Fighter with Hadouken vs Rival Ninja */
@@ -419,6 +629,113 @@ export default function ArcadeBackground({ variant = 'home' }: ArcadeBackgroundP
                 <div className="ab-spark ab-spark--2" />
                 <div className="ab-spark ab-spark--3" />
               </div>
+            </div>
+          </div>
+        </div>
+      ) : variant === 'codenames' ? (
+        /* Codenames: Tactical Grapple-Rappel Infiltration on Right Side (Unique Hanging Pose) */
+        <div className="ab-codenames-spy-zone">
+          <div className="ab-grapple-cable" />
+
+          {obstacles.map(obs => (
+            <div key={obs.id} className={`ab-spy-obstacle ab-spy-obstacle--${obs.type}`}>
+              {obs.type === 'security-laser' && (
+                <svg viewBox="0 0 44 10" width="52" height="12" shapeRendering="crispEdges">
+                  <rect x="0" y="2" width="4" height="6" fill="#334155" />
+                  <rect x="40" y="2" width="4" height="6" fill="#334155" />
+                  <rect x="4" y="4" width="36" height="2" fill="#ef4444" />
+                  <rect x="6" y="4" width="32" height="1" fill="#fecaca" />
+                </svg>
+              )}
+
+              {obs.type === 'recon-drone' && (
+                <svg viewBox="0 0 22 14" width="30" height="20" shapeRendering="crispEdges">
+                  <rect x="1" y="1" width="6" height="1" fill="#94a3b8" />
+                  <rect x="15" y="1" width="6" height="1" fill="#94a3b8" />
+                  <rect x="3" y="2" width="2" height="2" fill="#475569" />
+                  <rect x="17" y="2" width="2" height="2" fill="#475569" />
+                  <rect x="5" y="4" width="12" height="6" fill="#1e293b" />
+                  <rect x="7" y="5" width="8" height="4" fill="#334155" />
+                  <rect x="9" y="6" width="4" height="2" fill="#ef4444" />
+                  <rect x="10" y="6" width="2" height="1" fill="#ffffff" />
+                  <rect x="8" y="10" width="6" height="2" fill="#0f172a" />
+                </svg>
+              )}
+
+              {obs.type === 'cipher-mine' && (
+                <svg viewBox="0 0 18 18" width="26" height="26" shapeRendering="crispEdges">
+                  <rect x="8" y="0" width="2" height="3" fill="#64748b" />
+                  <rect x="8" y="15" width="2" height="3" fill="#64748b" />
+                  <rect x="0" y="8" width="3" height="2" fill="#64748b" />
+                  <rect x="15" y="8" width="3" height="2" fill="#64748b" />
+                  <rect x="4" y="4" width="10" height="10" fill="#1e293b" />
+                  <rect x="5" y="5" width="8" height="8" fill="#334155" />
+                  <rect x="7" y="7" width="4" height="4" fill="#a855f7" />
+                  <rect x="8" y="8" width="2" height="2" fill="#ffffff" />
+                </svg>
+              )}
+
+              {obs.type === 'searchlight' && (
+                <svg viewBox="0 0 36 16" width="44" height="20" shapeRendering="crispEdges">
+                  <rect x="30" y="4" width="6" height="8" fill="#1e293b" />
+                  <rect x="28" y="5" width="2" height="6" fill="#38bdf8" />
+                  <rect x="16" y="3" width="12" height="10" fill="rgba(56, 189, 248, 0.35)" />
+                  <rect x="4" y="1" width="12" height="14" fill="rgba(56, 189, 248, 0.18)" />
+                </svg>
+              )}
+            </div>
+          ))}
+
+          <div className={`ab-rappel-hero ${jumpVariant ? `ab-rappel-hero--evade-${jumpVariant}` : ''}`}>
+            <div className="ab-rappel-hero-sprite">
+              <svg viewBox="0 0 26 34" width="52" height="68" shapeRendering="crispEdges">
+                {/* Grapple carabiner & raised gripping hand (straight up on cable) */}
+                <rect x="12" y="0" width="3" height="3" fill="#eab308" />
+                <rect x="12" y="3" width="3" height="2" fill="#fed7aa" />
+                <rect x="12" y="5" width="3" height="6" fill="#e7e5e4" />
+                {/* Spiky white hair (tilted cool infiltration look) */}
+                <rect x="6" y="4" width="6" height="2" fill="#ffffff" />
+                <rect x="4" y="5" width="9" height="2" fill="#ffffff" />
+                <rect x="3" y="6" width="11" height="3" fill="#ffffff" />
+                <rect x="14" y="6" width="3" height="2" fill="#ffffff" />
+                <rect x="2" y="7" width="3" height="4" fill="#e2e8f0" />
+                <rect x="6" y="6" width="4" height="1" fill="#e2e8f0" />
+                {/* Tactical spy goggles pushed up on forehead */}
+                <rect x="5" y="8" width="9" height="1" fill="#0f172a" />
+                <rect x="6" y="8" width="3" height="1" fill="#38bdf8" />
+                <rect x="10" y="8" width="3" height="1" fill="#38bdf8" />
+                {/* Face & focused expression */}
+                <rect x="5" y="9" width="9" height="5" fill="#fed7aa" />
+                <rect x="7" y="14" width="5" height="1" fill="#fed7aa" />
+                <rect x="6" y="10" width="2" height="2" fill="#ffffff" />
+                <rect x="6" y="10" width="1" height="2" fill="#78350f" />
+                <rect x="10" y="10" width="2" height="2" fill="#ffffff" />
+                <rect x="10" y="10" width="1" height="2" fill="#78350f" />
+                <rect x="7" y="13" width="3" height="1" fill="#f43f5e" />
+                {/* White hoodie torso */}
+                <rect x="6" y="15" width="9" height="6" fill="#f5f5f4" />
+                <rect x="5" y="15" width="2" height="6" fill="#e7e5e4" />
+                <rect x="8" y="16" width="5" height="4" fill="#e7e5e4" />
+                <rect x="6" y="21" width="9" height="1" fill="#d6d3d1" />
+                {/* Free left arm angled out holding glowing coded dossier */}
+                <rect x="2" y="16" width="3" height="3" fill="#d6d3d1" />
+                <rect x="1" y="18" width="2" height="2" fill="#fed7aa" />
+                <rect x="0" y="19" width="3" height="4" fill="#0f172a" />
+                <rect x="1" y="20" width="1" height="2" fill="#38bdf8" />
+                {/* Blue pants — tucked & crossed mid-air hanging pose */}
+                <rect x="6" y="22" width="9" height="2" fill="#1e40af" />
+                {/* Right leg tucked high */}
+                <rect x="11" y="23" width="6" height="3" fill="#2563eb" />
+                <rect x="14" y="25" width="4" height="3" fill="#1d4ed8" />
+                {/* Left leg angled down-back */}
+                <rect x="5" y="24" width="4" height="4" fill="#2563eb" />
+                <rect x="4" y="28" width="4" height="3" fill="#1d4ed8" />
+                {/* Sneakers */}
+                <rect x="14" y="28" width="5" height="2" fill="#ffffff" />
+                <rect x="14" y="29" width="5" height="1" fill="#0f172a" />
+                <rect x="3" y="31" width="5" height="2" fill="#ffffff" />
+                <rect x="3" y="32" width="5" height="1" fill="#0f172a" />
+              </svg>
             </div>
           </div>
         </div>

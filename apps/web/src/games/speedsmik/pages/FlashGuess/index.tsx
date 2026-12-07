@@ -92,6 +92,9 @@ export default function FlashGuess() {
     onGameRestarted: () => navigate(`/arena/${arenaId}`),
   })
 
+  const [suspectDraftId, setSuspectDraftId] = useState<string | null>(null)
+  const [suspectReason, setSuspectReason] = useState('')
+
   // Autofocus input on each new round
   useEffect(() => {
     if (roomStatus === 'playing' && !myPlayer?.answeredCorrectly) {
@@ -146,11 +149,12 @@ export default function FlashGuess() {
     }
   }
 
-  const handleSuspectQuestion = async (questionId: string | number) => {
+  const handleSuspectQuestion = async (questionId: string | number, customReason?: string) => {
     if (!isAdmin) return
     soundManager.playClick()
     const qId = String(questionId)
-    actions.muteQuestion(qId, 'Question signalée comme suspecte en fin de partie')
+    const reason = customReason?.trim() || 'Question signalée comme suspecte en fin de partie'
+    actions.muteQuestion(qId, reason)
 
     try {
       const token = localStorage.getItem('auth_token')
@@ -160,7 +164,7 @@ export default function FlashGuess() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ reason: 'Question signalée comme suspecte en fin de partie' }),
+        body: JSON.stringify({ reason }),
       })
     } catch {
       // Offline / fallback handled by WebSocket & local state
@@ -835,12 +839,63 @@ export default function FlashGuess() {
                               <button
                                 type="button"
                                 className={`fg-admin-suspect-btn ${isSuspect ? 'is-active' : ''}`}
-                                onClick={() => handleSuspectQuestion(q.id)}
+                                onClick={() => {
+                                  if (suspectDraftId === qId) {
+                                    setSuspectDraftId(null)
+                                    setSuspectReason('')
+                                  } else {
+                                    setSuspectDraftId(qId)
+                                    setSuspectReason('')
+                                  }
+                                }}
                                 disabled={isSuspect}
                                 id={`btn-suspect-question-${qId}`}
                               >
                                 ⚠️ {isSuspect ? 'Suspecte' : 'Suspect'}
                               </button>
+                            </div>
+                          )}
+
+                          {isAdmin && !isSuspect && suspectDraftId === qId && (
+                            <div className="fg-suspect-reason-box">
+                              <textarea
+                                rows={2}
+                                className="fg-suspect-reason-input"
+                                value={suspectReason}
+                                onChange={e => setSuspectReason(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === 'Escape') {
+                                    setSuspectDraftId(null)
+                                    setSuspectReason('')
+                                  }
+                                }}
+                                placeholder="Expliquez la raison de la mise en suspicion (ex : image cassée, réponse incorrecte, doublon)..."
+                                autoFocus
+                              />
+                              <div className="fg-suspect-reason-actions">
+                                <button
+                                  type="button"
+                                  className="fg-suspect-cancel-btn"
+                                  onClick={() => {
+                                    setSuspectDraftId(null)
+                                    setSuspectReason('')
+                                  }}
+                                >
+                                  Annuler
+                                </button>
+                                <button
+                                  type="button"
+                                  className="fg-admin-suspect-btn"
+                                  onClick={() => {
+                                    handleSuspectQuestion(q.id, suspectReason)
+                                    setSuspectDraftId(null)
+                                    setSuspectReason('')
+                                  }}
+                                  id={`btn-confirm-suspect-${qId}`}
+                                >
+                                  ⚠️ Confirmer la mise en suspicion
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>

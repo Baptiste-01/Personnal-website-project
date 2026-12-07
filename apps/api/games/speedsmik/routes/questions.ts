@@ -12,6 +12,35 @@ export function shuffle<T>(arr: T[]): T[] {
   return copy
 }
 
+export function getQuestionSignature(q: { text: string; imageUrl?: string | null }): string {
+  const normalizedText = q.text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[?!.,;:'"()]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const img = (q.imageUrl || '').trim().toLowerCase()
+  return img ? `${normalizedText}::${img}` : normalizedText
+}
+
+/** Deduplicate questions by ID and normalized content signature so no question appears twice in a game */
+export function deduplicateQuestions<T extends { id: string; text: string; imageUrl?: string | null }>(
+  questions: T[]
+): T[] {
+  const seenIds = new Set<string>()
+  const seenSignatures = new Set<string>()
+  return questions.filter(q => {
+    const signature = getQuestionSignature(q)
+    if (seenIds.has(q.id) || (signature && seenSignatures.has(signature))) {
+      return false
+    }
+    seenIds.add(q.id)
+    if (signature) seenSignatures.add(signature)
+    return true
+  })
+}
+
 export const DIFFICULTY_MAP: Record<string, string> = {
   easy: 'facile',
   facile: 'facile',
@@ -289,7 +318,7 @@ export const questionsRoute = new Elysia({ prefix: '/questions' })
 
     const questions = await prisma.question.findMany({ where })
 
-    return shuffle(questions).slice(0, count)
+    return shuffle(deduplicateQuestions(questions)).slice(0, count)
   })
   .get('/categories', async () => {
     // 1. Get all questions with their category and tags

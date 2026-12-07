@@ -19,6 +19,27 @@ function cancelEmptyArenaTimer(arenaId: string) {
   }
 }
 
+function syncArenaSettingsToDb(arenaId: string, incoming: Partial<GameSettings>) {
+  const dbUpdate: { categories?: string[]; difficulty?: string; maxPlayers?: number } = {}
+  if (Array.isArray(incoming.categories) && incoming.categories.length > 0) {
+    dbUpdate.categories = incoming.categories
+  }
+  if (typeof incoming.difficulty === 'string' && incoming.difficulty) {
+    dbUpdate.difficulty = incoming.difficulty
+  }
+  if (typeof incoming.maxPlayers === 'number' && incoming.maxPlayers > 0) {
+    dbUpdate.maxPlayers = incoming.maxPlayers
+  }
+  if (Object.keys(dbUpdate).length > 0) {
+    prisma.arena
+      .update({
+        where: { id: arenaId },
+        data: dbUpdate,
+      })
+      .catch(() => {})
+  }
+}
+
 export const arenaWs = new Elysia()
   .ws('/ws/arena/:arenaId', {
     open(ws) {
@@ -38,24 +59,29 @@ export const arenaWs = new Elysia()
       // Pre-warm room immediately in memory
       const room = roomManager.getOrCreate(arenaId, 'Arène')
 
-      // Non-blocking metadata enrichment from DB
-      prisma.arena
-        .findUnique({ where: { id: arenaId } })
-        .then(arena => {
-          if (arena) {
-            room.name = arena.name
-            if (arena.maxPlayers) {
-              room.settings.maxPlayers = arena.maxPlayers
+      // Non-blocking metadata enrichment from DB (only on first load, never overwrite custom host settings)
+      if (!room.dbMetadataLoaded) {
+        room.dbMetadataLoaded = true
+        prisma.arena
+          .findUnique({ where: { id: arenaId } })
+          .then(arena => {
+            if (arena) {
+              room.name = arena.name
+              if (!room.hasCustomSettings) {
+                if (arena.maxPlayers) {
+                  room.settings.maxPlayers = arena.maxPlayers
+                }
+                if (Array.isArray(arena.categories) && arena.categories.length > 0) {
+                  room.settings.categories = arena.categories
+                }
+                if (arena.difficulty) {
+                  room.settings.difficulty = arena.difficulty
+                }
+              }
             }
-            if (Array.isArray(arena.categories) && arena.categories.length > 0) {
-              room.settings.categories = arena.categories
-            }
-            if (arena.difficulty) {
-              room.settings.difficulty = arena.difficulty
-            }
-          }
-        })
-        .catch(() => {})
+          })
+          .catch(() => {})
+      }
     },
 
     async message(ws, raw) {
@@ -244,7 +270,10 @@ export const arenaWs = new Elysia()
           if (!player || !player.isHost) return
 
           if (msg.settings && typeof msg.settings === 'object') {
-            room.updateSettings(msg.settings as Partial<GameSettings>)
+            const incoming = msg.settings as Partial<GameSettings>
+            room.hasCustomSettings = true
+            room.updateSettings(incoming)
+            syncArenaSettingsToDb(arenaId, incoming)
           }
           break
         }
@@ -256,10 +285,13 @@ export const arenaWs = new Elysia()
           if (!player || !player.isHost) return
 
           if (msg.settings && typeof msg.settings === 'object') {
+            const incoming = msg.settings as Partial<GameSettings>
+            room.hasCustomSettings = true
             room.settings = {
               ...room.settings,
-              ...(msg.settings as Partial<GameSettings>),
+              ...incoming,
             }
+            syncArenaSettingsToDb(arenaId, incoming)
           }
 
           const started = await room.startGame()

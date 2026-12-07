@@ -16,10 +16,14 @@ export default function AudioThemeControls({
 }: AudioThemeControlsProps) {
   const [muted, setMuted] = useState(soundManager.isMuted())
   const [theme, setTheme] = useState<ThemeId>(themeManager.getTheme())
+  const [customAccent, setCustomAccent] = useState(themeManager.getCustomTheme().accent)
 
   useEffect(() => {
     const unsubSound = soundManager.subscribe(m => setMuted(m))
-    const unsubTheme = themeManager.subscribe(t => setTheme(t))
+    const unsubTheme = themeManager.subscribe(t => {
+      setTheme(t)
+      setCustomAccent(themeManager.getCustomTheme().accent)
+    })
     return () => {
       unsubSound()
       unsubTheme()
@@ -38,7 +42,10 @@ export default function AudioThemeControls({
     themeManager.cycleTheme()
   }
 
-  const currentThemeMeta = AVAILABLE_THEMES.find(t => t.id === theme) ?? AVAILABLE_THEMES[0]
+  const currentThemeMeta =
+    theme === 'custom'
+      ? { id: 'custom' as ThemeId, name: 'Perso', color: customAccent, icon: '🎨' }
+      : AVAILABLE_THEMES.find(t => t.id === theme) ?? AVAILABLE_THEMES[0]
 
   return (
     <div className={`at-controls at-controls--${orientation} ${compact ? 'at-controls--compact' : ''}`}>
