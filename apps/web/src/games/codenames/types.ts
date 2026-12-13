@@ -44,13 +44,14 @@ export interface CodenamesSettings {
   maxOperativesPerTeam: number
   cardsPerTeam: number
   hellMode: boolean
+  singleTeamMode?: boolean
 }
 
 export interface CodenamesRoomState {
   id: string
   name: string
   status: RoomStatus
-  mode: 'classic' | 'duo'
+  mode: 'classic' | 'duo' | 'solo'
   settings: CodenamesSettings
   gridColumns: number
   startingTeam: Team

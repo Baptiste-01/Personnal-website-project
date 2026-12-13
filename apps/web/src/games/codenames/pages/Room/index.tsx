@@ -232,6 +232,9 @@ export default function CodenamesRoom() {
               {room.status !== 'lobby' && room.mode === 'duo' && (
                 <span className="cn-badge">Mode Duo (2 joueurs)</span>
               )}
+              {room.status !== 'lobby' && room.mode === 'solo' && (
+                <span className="cn-badge">Mode 1 Équipe (Élimination)</span>
+              )}
               {room.settings?.hellMode && (
                 <span className="cn-badge cn-badge--hell">Mode Enfer</span>
               )}
@@ -245,7 +248,7 @@ export default function CodenamesRoom() {
 
         {room.status !== 'lobby' && (
           <div className="cn-scoreboard">
-            {(room.mode !== 'duo' || room.startingTeam === 'red') && (
+            {(room.mode === 'classic' || room.startingTeam === 'red') && (
               <div
                 title="Équipe 1"
                 className={`cn-score-pill cn-score-pill--red ${
@@ -257,7 +260,7 @@ export default function CodenamesRoom() {
                 <span>{room.redRemaining}</span>
               </div>
             )}
-            {(room.mode !== 'duo' || room.startingTeam === 'blue') && (
+            {(room.mode === 'classic' || room.startingTeam === 'blue') && (
               <div
                 title="Équipe 2"
                 className={`cn-score-pill cn-score-pill--blue ${
@@ -386,7 +389,19 @@ export default function CodenamesRoom() {
                   value={room.settings?.cardsPerTeam ?? 8}
                   onChange={e => updateSettings({ cardsPerTeam: Number(e.target.value) })}
                 >
-                  {[5, 6, 7, 8, 9, 10, 11, 12, 14, 15].map(n => {
+                  {(room.settings?.singleTeamMode
+                    ? [3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 20]
+                    : [5, 6, 7, 8, 9, 10, 11, 12, 14, 15]
+                  ).map(n => {
+                    if (room.settings?.singleTeamMode) {
+                      const gridTotal =
+                        [16, 20, 25, 30, 36, 42, 49, 56, 64].find(t => t >= Math.max(16, n + 1)) ?? 64
+                      return (
+                        <option key={n} value={n}>
+                          {n} cartes (grille {gridTotal})
+                        </option>
+                      )
+                    }
                     const hell = Boolean(room.settings?.hellMode)
                     const minTotal = hell
                       ? n * 2 +
@@ -406,6 +421,18 @@ export default function CodenamesRoom() {
                   })}
                 </select>
               </label>
+
+              <div className="cn-setting-item">
+                <span>Mode 1 Équipe (Élimination)</span>
+                <button
+                  type="button"
+                  disabled={!isHost && !isAdmin}
+                  className={`cn-btn cn-btn--sm ${room.settings?.singleTeamMode ? 'cn-btn--primary' : 'cn-btn--secondary'}`}
+                  onClick={() => updateSettings({ singleTeamMode: !room.settings?.singleTeamMode })}
+                >
+                  {room.settings?.singleTeamMode ? '1 Équipe : ACTIVÉ' : '1 Équipe : Désactivé'}
+                </button>
+              </div>
 
               <div className="cn-setting-item">
                 <span>Mode Enfer (cartes mortelles +)</span>
@@ -539,7 +566,7 @@ export default function CodenamesRoom() {
               </div>
             )}
 
-            {room.status === 'finished' && (room.winner || room.mode === 'duo') && (
+            {room.status === 'finished' && (room.winner || room.mode === 'duo' || room.mode === 'solo') && (
               <div
                 className={`cn-winner-banner cn-winner-banner--${
                   room.winner ?? 'red'
@@ -549,13 +576,17 @@ export default function CodenamesRoom() {
                   <div style={{ fontWeight: 800, fontSize: '1.2rem' }}>
                     {room.winner
                       ? `🏆 Victoire de l’équipe ${room.winner === 'red' ? 'Rouge' : 'Bleue'} !`
-                      : '💀 Défaite en Mode Duo !'}
+                      : room.mode === 'solo'
+                        ? '💀 Défaite en Mode 1 Équipe !'
+                        : '💀 Défaite en Mode Duo !'}
                   </div>
                   <div style={{ fontSize: '0.9rem', opacity: 0.9 }}>
                     {room.winReason === 'assassin'
-                      ? room.mode === 'duo'
-                        ? 'Une des 3 cases mortelles (💀 Assassin) a été révélée.'
-                        : 'L’équipe adverse a révélé l’Assassin (💀).'
+                      ? room.mode === 'solo'
+                        ? 'Une carte élimination (💀) a été révélée.'
+                        : room.mode === 'duo'
+                          ? 'Une des 3 cases mortelles (💀 Assassin) a été révélée.'
+                          : 'L’équipe adverse a révélé l’Assassin (💀).'
                       : 'Tous les mots de l’équipe ont été découverts.'}
                   </div>
                 </div>

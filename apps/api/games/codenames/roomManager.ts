@@ -49,6 +49,7 @@ export interface CodenamesSettings {
   maxOperativesPerTeam: number
   cardsPerTeam: number
   hellMode: boolean
+  singleTeamMode?: boolean
 }
 
 export interface PublicRoomSummary {
@@ -85,7 +86,7 @@ export class CodenamesRoom {
   id: string
   name: string
   status: RoomStatus = 'lobby'
-  mode: 'classic' | 'duo' = 'classic'
+  mode: 'classic' | 'duo' | 'solo' = 'classic'
   players: Map<string, CodenamesPlayer> = new Map()
   cards: CodenamesCard[] = []
   startingTeam: Team = 'red'
@@ -103,6 +104,7 @@ export class CodenamesRoom {
     maxOperativesPerTeam: 4,
     cardsPerTeam: 8,
     hellMode: false,
+    singleTeamMode: false,
   }
   gridColumns = 5
   createdAt = Date.now()
@@ -270,8 +272,30 @@ export class CodenamesRoom {
     }
   }
 
-  private computeGridLayout(mode: 'classic' | 'duo') {
+  private computeGridLayout(mode: 'classic' | 'duo' | 'solo') {
     const teamCards = this.settings.cardsPerTeam
+    if (mode === 'solo') {
+      const soloPresets = [
+        { total: 16, cols: 4 },
+        { total: 20, cols: 5 },
+        { total: 25, cols: 5 },
+        { total: 30, cols: 6 },
+        { total: 36, cols: 6 },
+        { total: 42, cols: 7 },
+        { total: 49, cols: 7 },
+        { total: 56, cols: 8 },
+        { total: 64, cols: 8 },
+      ]
+      const minTotal = Math.max(16, teamCards + 1)
+      const chosen = soloPresets.find(p => p.total >= minTotal) ?? soloPresets[soloPresets.length - 1]!
+      return {
+        totalCards: chosen.total,
+        columns: chosen.cols,
+        teamCards,
+        assassins: chosen.total - teamCards,
+        neutrals: 0,
+      }
+    }
     const activeCards = mode === 'duo' ? teamCards : teamCards * 2
 
     const presets = [
@@ -336,6 +360,11 @@ export class CodenamesRoom {
       return Math.max(min, Math.min(max, Math.round(n)))
     }
 
+    const nextSingleTeam =
+      partial.singleTeamMode !== undefined
+        ? Boolean(partial.singleTeamMode)
+        : Boolean(this.settings.singleTeamMode)
+
     const next: CodenamesSettings = {
       maxSpymastersPerTeam:
         partial.maxSpymastersPerTeam !== undefined
@@ -347,10 +376,11 @@ export class CodenamesRoom {
           : this.settings.maxOperativesPerTeam,
       cardsPerTeam:
         partial.cardsPerTeam !== undefined
-          ? clampInt(partial.cardsPerTeam, 4, 15, this.settings.cardsPerTeam)
+          ? clampInt(partial.cardsPerTeam, nextSingleTeam ? 1 : 4, nextSingleTeam ? 25 : 15, this.settings.cardsPerTeam)
           : this.settings.cardsPerTeam,
       hellMode:
         partial.hellMode !== undefined ? Boolean(partial.hellMode) : this.settings.hellMode,
+      singleTeamMode: nextSingleTeam,
     }
 
     this.settings = next
@@ -443,15 +473,25 @@ export class CodenamesRoom {
     const isRedDuoReady = Boolean(redSpy && redOp && bluePlayers.length === 0)
     const isBlueDuoReady = Boolean(blueSpy && blueOp && redPlayers.length === 0)
 
-    if (!isClassicReady && !isRedDuoReady && !isBlueDuoReady) {
-      return {
-        ok: false,
-        error:
-          'Mode Classique (4+ joueurs) : 1 Maître-espion + 1 Agent par équipe. Mode Duo (2 joueurs) : 1 Maître-espion + 1 Agent dans la même équipe.',
+    if (this.settings.singleTeamMode) {
+      if (!isRedDuoReady && !isBlueDuoReady) {
+        return {
+          ok: false,
+          error:
+            'Mode 1 Équipe : 1 Maître-espion + au moins 1 Agent dans la même équipe (0 joueur dans l’autre équipe).',
+        }
       }
+      this.mode = 'solo'
+    } else {
+      if (!isClassicReady && !isRedDuoReady && !isBlueDuoReady) {
+        return {
+          ok: false,
+          error:
+            'Mode Classique (4+ joueurs) : 1 Maître-espion + 1 Agent par équipe. Mode Duo (2 joueurs) : 1 Maître-espion + 1 Agent dans la même équipe.',
+        }
+      }
+      this.mode = isClassicReady ? 'classic' : 'duo'
     }
-
-    this.mode = isClassicReady ? 'classic' : 'duo'
     const startingTeam: Team = isRedDuoReady
       ? 'red'
       : isBlueDuoReady
@@ -466,7 +506,12 @@ export class CodenamesRoom {
 
     const selectedWords = shuffle(CODENAMES_WORDS).slice(0, layout.totalCards)
     let colors: CardColor[]
-    if (this.mode === 'duo') {
+    if (this.mode === 'solo') {
+      colors = shuffle([
+        ...Array<CardColor>(layout.teamCards).fill(startingTeam),
+        ...Array<CardColor>(layout.assassins).fill('assassin'),
+      ])
+    } else if (this.mode === 'duo') {
       colors = shuffle([
         ...Array<CardColor>(layout.teamCards).fill(startingTeam),
         ...Array<CardColor>(layout.neutrals).fill('neutral'),
@@ -500,7 +545,9 @@ export class CodenamesRoom {
     const hellSuffix = this.settings.hellMode ? ` — Mode Enfer (${layout.assassins} cartes mortelles)` : ''
     this.addLog(
       'system',
-      this.mode === 'duo'
+      this.mode === 'solo'
+        ? `Nouvelle partie en Mode 1 Équipe ! L'équipe ${startingTeam === 'red' ? '1' : '2'} doit découvrir ${layout.teamCards} mots en évitant ${layout.assassins} cartes élimination.`
+        : this.mode === 'duo'
         ? `Nouvelle partie en Mode Duo (sans bot) ! L'équipe ${startingTeam === 'red' ? '1' : '2'} doit découvrir ${layout.teamCards} mots en évitant ${layout.assassins} cartes mortelles${this.settings.hellMode ? ' (Mode Enfer)' : ''}.`
         : `Nouvelle partie ! L'équipe ${startingTeam === 'red' ? '1' : '2'} commence (${layout.teamCards} mots par équipe${hellSuffix}).`,
       startingTeam
@@ -617,7 +664,7 @@ export class CodenamesRoom {
 
     // 1. Assassin check
     if (card.color === 'assassin') {
-      if (this.mode === 'duo') {
+      if (this.mode === 'solo' || this.mode === 'duo') {
         const assassinCount = this.cards.filter(c => c.color === 'assassin').length
         this.status = 'finished'
         this.winner = null
@@ -644,7 +691,15 @@ export class CodenamesRoom {
 
     // 2. All cards of a team revealed check
     const remaining = this.getRemainingCounts()
-    if (remaining.red === 0) {
+    if ((this.mode === 'solo' || this.mode === 'duo') && remaining[this.startingTeam] === 0) {
+      this.status = 'finished'
+      this.winner = this.startingTeam
+      this.winReason = 'cards'
+      this.addLog('win', 'Victoire ! Tous les mots ont été trouvés.', this.startingTeam)
+      this.broadcastState()
+      return { ok: true }
+    }
+    if (this.mode === 'classic' && remaining.red === 0) {
       this.status = 'finished'
       this.winner = 'red'
       this.winReason = 'cards'
@@ -652,7 +707,7 @@ export class CodenamesRoom {
       this.broadcastState()
       return { ok: true }
     }
-    if (remaining.blue === 0) {
+    if (this.mode === 'classic' && remaining.blue === 0) {
       this.status = 'finished'
       this.winner = 'blue'
       this.winReason = 'cards'
@@ -700,7 +755,7 @@ export class CodenamesRoom {
   }
 
   private switchTurn(reason: string) {
-    if (this.mode === 'duo') {
+    if (this.mode === 'duo' || this.mode === 'solo') {
       this.phase = 'clue'
       this.currentClue = null
       this.guessesRemaining = 0

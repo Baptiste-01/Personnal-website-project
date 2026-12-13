@@ -831,6 +831,82 @@
   border-radius: 999px;
 }
 
+.preview-status-pill.verified {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.preview-status-pill.muted {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.preview-status-pill.unverified {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.preview-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.preview-card-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.preview-card-btn--verify {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.preview-card-btn--verify:hover {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.preview-card-btn--verified {
+  background: rgba(16, 185, 129, 0.26);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.preview-card-btn--verified:hover {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.preview-card-btn--edit {
+  background: rgba(99, 102, 241, 0.16);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.32);
+}
+
+.preview-card-btn--edit:hover {
+  background: rgba(99, 102, 241, 0.28);
+  border-color: rgba(99, 102, 241, 0.55);
+}
+
 /* ─── Export Buttons ─────────────────────────────────────────── */
 .export-buttons-row {
   display: flex;
@@ -975,6 +1051,47 @@
   background: rgba(124, 58, 237, 0.15);
   border: 1px solid rgba(139, 92, 246, 0.3);
   color: #c4b5fd;
+}
+
+.admin-modal-tags-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.admin-tag-chip--active {
+  background: rgba(124, 58, 237, 0.28);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #f5f3ff;
+  font-weight: 600;
+}
+
+.admin-tag-remove-btn {
+  background: none;
+  border: none;
+  color: #ddd6fe;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 2px;
+  margin-left: 2px;
+  opacity: 0.8;
+}
+
+.admin-tag-remove-btn:hover {
+  opacity: 1;
+  color: #fca5a5;
+}
+
+.admin-modal-tag-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-modal-tag-input-row .admin-form-input {
+  flex: 1;
 }
 
 .admin-modal-tags-suggestions {
@@ -1409,6 +1526,18 @@
 .admin-act-btn--edit:hover {
   background: rgba(99, 102, 241, 0.35);
   border-color: rgba(99, 102, 241, 0.6);
+  transform: translateY(-1px);
+}
+
+.admin-act-btn--verify {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.admin-act-btn--verify:hover {
+  background: rgba(16, 185, 129, 0.34);
+  border-color: rgba(16, 185, 129, 0.62);
   transform: translateY(-1px);
 }
 

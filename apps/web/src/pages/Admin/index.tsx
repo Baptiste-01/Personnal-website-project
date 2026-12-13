@@ -43,6 +43,8 @@ export interface ImportedQuestion {
   imageUrl?: string | null
   tags: string[]
   status: 'inserted' | 'updated' | 'unchanged'
+  isVerified?: boolean
+  isMuted?: boolean
 }
 
 interface ImportResponse {
@@ -128,7 +130,7 @@ export default function Admin() {
   const [actionToast, setActionToast] = useState<string | null>(null)
 
   /* Edit suspended question modal states */
-  const [editingQuestion, setEditingQuestion] = useState<SuspendedQuestion | null>(null)
+  const [editingQuestion, setEditingQuestion] = useState<(SuspendedQuestion & { isVerified?: boolean }) | null>(null)
   const [editForm, setEditForm] = useState({
     text: '',
     answer: '',
@@ -138,7 +140,9 @@ export default function Admin() {
     imageUrl: '',
     tags: '',
     unmuteOnSave: true,
+    verifyOnSave: false,
   })
+  const [tagDraft, setTagDraft] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
 
   // Auto-dismiss action toast
@@ -160,6 +164,7 @@ export default function Admin() {
   const [autoPreview, setAutoPreview] = useState(true)
   const [showVisualPreview, setShowVisualPreview] = useState(false)
   const [previewFilter, setPreviewFilter] = useState<'all' | 'inserted' | 'updated' | 'unchanged'>('all')
+  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified' | 'muted'>('all')
   const [previewSearch, setPreviewSearch] = useState('')
   const [previewCategory, setPreviewCategory] = useState<string>('all')
   const [previewModalImage, setPreviewModalImage] = useState<string | null>(null)
@@ -239,8 +244,9 @@ export default function Admin() {
     }
   }, [isAdmin, fetchSuspendedQuestions])
 
-  const handleStartEdit = (q: SuspendedQuestion) => {
+  const handleStartEdit = (q: SuspendedQuestion & { isVerified?: boolean }) => {
     setEditingQuestion(q)
+    setTagDraft('')
     setEditForm({
       text: q.text,
       answer: q.answer,
@@ -251,9 +257,55 @@ export default function Admin() {
       category: q.category || 'geographie',
       difficulty: q.difficulty || 'moyen',
       imageUrl: q.imageUrl ?? '',
-      tags: q.tags && q.tags.length > 0 ? q.tags.join(', ') : '',
+      tags: q.tags && q.tags.length > 0
+        ? q.tags.filter(t => t !== 'sourdine' && t !== 'muted').join(', ')
+        : '',
       unmuteOnSave: true,
+      verifyOnSave: Boolean(q.isVerified),
     })
+  }
+
+  const handleStartEditFromDb = (q: ImportedQuestion) => {
+    handleStartEdit({
+      id: q.id,
+      text: q.text,
+      answer: q.answer,
+      acceptedAnswers: q.acceptedAnswers ?? [q.answer],
+      category: q.category,
+      difficulty: q.difficulty,
+      imageUrl: q.imageUrl ?? null,
+      tags: q.tags ?? [],
+      reason: 'Édition depuis le gestionnaire de questions',
+      mutedAt: Date.now(),
+      isVerified: q.isVerified,
+    })
+  }
+
+  const parsedEditTags = useMemo(() => {
+    return Array.from(
+      new Set(
+        editForm.tags
+          .split(',')
+          .map(t => t.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    )
+  }, [editForm.tags])
+
+  const addTagToEditForm = (raw: string) => {
+    const incoming = raw
+      .split(',')
+      .map(t => t.trim().toLowerCase().replace(/^#+/, ''))
+      .filter(Boolean)
+    if (incoming.length === 0) return
+    const next = Array.from(new Set([...parsedEditTags, ...incoming]))
+    setEditForm(prev => ({ ...prev, tags: next.join(', ') }))
+    setTagDraft('')
+  }
+
+  const removeTagFromEditForm = (tagToRemove: string) => {
+    const next = parsedEditTags.filter(t => t !== tagToRemove)
+    setEditForm(prev => ({ ...prev, tags: next.join(', ') }))
   }
 
   const handleCancelEdit = () => {
@@ -281,10 +333,13 @@ export default function Admin() {
       }
       const tagsArr = Array.from(
         new Set(
-          editForm.tags
-            .split(',')
-            .map(t => t.trim().toLowerCase())
+          [
+            ...editForm.tags.split(','),
+            ...tagDraft.split(','),
+          ]
+            .map(t => t.trim().toLowerCase().replace(/^#+/, ''))
             .filter(Boolean)
+            .filter(t => !editForm.unmuteOnSave || (t !== 'sourdine' && t !== 'muted'))
         )
       )
 
@@ -300,6 +355,7 @@ export default function Admin() {
           imageUrl: editForm.imageUrl.trim() || null,
           tags: tagsArr,
           unmute: editForm.unmuteOnSave,
+          verify: editForm.verifyOnSave,
         }),
       })
 
@@ -308,15 +364,66 @@ export default function Admin() {
         throw new Error(errJson.error || `Erreur HTTP ${res.status}`)
       }
 
-      const data = (await res.json()) as { message?: string }
+      const data = (await res.json()) as { message?: string; isVerified?: boolean }
       setActionToast(data.message || 'Question modifiée avec succès.')
+      setDbQuestions(prev =>
+        prev.map(item =>
+          item.id === editingQuestion.id
+            ? {
+                ...item,
+                text: trimmedText,
+                answer: trimmedAns,
+                acceptedAnswers: answersArr,
+                category: editForm.category,
+                difficulty: editForm.difficulty,
+                imageUrl: editForm.imageUrl.trim() || null,
+                tags: tagsArr,
+                isVerified: data.isVerified ?? (editForm.verifyOnSave || item.isVerified),
+                isMuted: editForm.unmuteOnSave ? false : item.isMuted,
+              }
+            : item
+        )
+      )
       setEditingQuestion(null)
+      setTagDraft('')
       await fetchSuspendedQuestions()
       await fetchStats()
     } catch (err) {
       alert(`Erreur lors de la modification : ${String(err)}`)
     } finally {
       setSavingEdit(false)
+    }
+  }
+
+  const handleVerifyQuestion = async (id: string, currentlyVerified?: boolean) => {
+    const endpoint = currentlyVerified ? 'unverify' : 'verify'
+    try {
+      const res = await fetch(`${API}/admin/questions/${encodeURIComponent(id)}/${endpoint}`, {
+        method: 'POST',
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as { message?: string }
+      const nextVerified = !currentlyVerified
+      setActionToast(
+        data.message ||
+          (nextVerified ? 'Question marquée comme vérifiée !' : 'Statut vérifié retiré.')
+      )
+      setDbQuestions(prev =>
+        prev.map(item =>
+          item.id === id
+            ? {
+                ...item,
+                isVerified: nextVerified,
+                isMuted: nextVerified ? false : item.isMuted,
+              }
+            : item
+        )
+      )
+      if (nextVerified) {
+        setSuspendedQuestions(prev => prev.filter(item => item.id !== id))
+      }
+    } catch (err) {
+      alert(`Impossible de mettre à jour la vérification : ${String(err)}`)
     }
   }
 
@@ -405,10 +512,14 @@ export default function Admin() {
           difficulty: string
           imageUrl?: string | null
           tags: string[]
+          isVerified?: boolean
+          isMuted?: boolean
         }> }
         setDbQuestions(data.questions.map(q => ({
           ...q,
           status: 'inserted' as const,
+          isVerified: Boolean(q.isVerified),
+          isMuted: Boolean(q.isMuted),
         })))
         setShowDbQuestions(true)
         setShowVisualPreview(true)
@@ -626,6 +737,10 @@ export default function Admin() {
         if (previewFilter === 'inserted' && q.status !== 'inserted') return false
         if (previewFilter === 'updated' && q.status !== 'updated') return false
         if (previewFilter === 'unchanged' && q.status !== 'unchanged') return false
+      } else {
+        if (verifiedFilter === 'verified' && !q.isVerified) return false
+        if (verifiedFilter === 'unverified' && q.isVerified) return false
+        if (verifiedFilter === 'muted' && !q.isMuted) return false
       }
       if (diffFilter !== 'all') {
         const d = q.difficulty.toLowerCase().trim()
@@ -643,7 +758,7 @@ export default function Admin() {
       }
       return true
     })
-  }, [activeQuestionsList, showDbQuestions, previewFilter, diffFilter, previewCategory, previewSearch])
+  }, [activeQuestionsList, showDbQuestions, previewFilter, verifiedFilter, diffFilter, previewCategory, previewSearch])
 
   /* ─── Render ─────────────────────────────────────────────────── */
   if (authChecked && !isAdmin) {
@@ -1050,6 +1165,41 @@ export default function Admin() {
                 onChange={e => setPreviewSearch(e.target.value)}
               />
 
+              {showDbQuestions && (
+                <div className="preview-filter-buttons">
+                  <button
+                    type="button"
+                    className={`preview-filter-btn ${verifiedFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setVerifiedFilter('all')}
+                  >
+                    Toutes ({activeQuestionsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`preview-filter-btn ${verifiedFilter === 'verified' ? 'active' : ''}`}
+                    onClick={() => setVerifiedFilter('verified')}
+                  >
+                    ✅ Vérifiées ({activeQuestionsList.filter(q => q.isVerified).length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`preview-filter-btn ${verifiedFilter === 'unverified' ? 'active' : ''}`}
+                    onClick={() => setVerifiedFilter('unverified')}
+                  >
+                    ⏳ Non vérifiées ({activeQuestionsList.filter(q => !q.isVerified).length})
+                  </button>
+                  {activeQuestionsList.some(q => q.isMuted) && (
+                    <button
+                      type="button"
+                      className={`preview-filter-btn ${verifiedFilter === 'muted' ? 'active' : ''}`}
+                      onClick={() => setVerifiedFilter('muted')}
+                    >
+                      🔇 Suspectes ({activeQuestionsList.filter(q => q.isMuted).length})
+                    </button>
+                  )}
+                </div>
+              )}
+
               {!showDbQuestions && result?.importedQuestions && (
                 <div className="preview-filter-buttons">
                   <button
@@ -1169,10 +1319,16 @@ export default function Admin() {
                       <span className="preview-cat-badge">
                         {CAT_EMOJI[q.category.toLowerCase()] ?? '🏷️'} {q.category}
                       </span>
-                      {!showDbQuestions && (
+                      {!showDbQuestions ? (
                         <span className={`preview-status-pill ${q.status}`}>
                           {statusLabel}
                         </span>
+                      ) : q.isVerified ? (
+                        <span className="preview-status-pill verified">✅ Vérifiée</span>
+                      ) : q.isMuted ? (
+                        <span className="preview-status-pill muted">🔇 Suspecte</span>
+                      ) : (
+                        <span className="preview-status-pill unverified">⏳ À vérifier</span>
                       )}
                       <span className={`preview-diff-pill ${q.difficulty}`}>
                         {diffLabel}
@@ -1210,6 +1366,27 @@ export default function Admin() {
                       {q.tags.map(t => (
                         <span key={t} className="preview-card-tag">#{t}</span>
                       ))}
+                    </div>
+                  )}
+
+                  {showDbQuestions && (
+                    <div className="preview-card-actions">
+                      <button
+                        type="button"
+                        className={`preview-card-btn ${q.isVerified ? 'preview-card-btn--verified' : 'preview-card-btn--verify'}`}
+                        onClick={() => handleVerifyQuestion(q.id, q.isVerified)}
+                        title={q.isVerified ? 'Retirer le statut vérifié' : 'Marquer cette question comme vérifiée'}
+                      >
+                        {q.isVerified ? '✅ Vérifiée' : '✓ Vérifier'}
+                      </button>
+                      <button
+                        type="button"
+                        className="preview-card-btn preview-card-btn--edit"
+                        onClick={() => handleStartEditFromDb(q)}
+                        title="Modifier la question, la réponse ou les tags"
+                      >
+                        ✏️ Modifier
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1600,9 +1777,18 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
                     type="button"
                     className="admin-act-btn admin-act-btn--edit"
                     onClick={() => handleStartEdit(q)}
-                    title="Modifier l'énoncé, la réponse ou les variantes"
+                    title="Modifier l'énoncé, la réponse, les variantes ou les tags"
                   >
                     ✏️ Corriger & Réactiver
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-act-btn admin-act-btn--verify"
+                    onClick={() => handleVerifyQuestion(q.id, false)}
+                    title="Réactiver et marquer comme vérifiée"
+                  >
+                    ✅ Vérifier
                   </button>
 
                   <button
@@ -1760,33 +1946,75 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
           <div className="admin-form-group">
             <label className="admin-form-label">
               Tags
-              <span className="admin-form-help"> (séparés par une virgule)</span>
+              <span className="admin-form-help"> (ajoutez des tags ou sélectionnez parmi les suggestions)</span>
             </label>
+
+            {parsedEditTags.length > 0 && (
+              <div className="admin-modal-tags-selected">
+                {parsedEditTags.map(tag => (
+                  <span key={tag} className="admin-tag-chip admin-tag-chip--active">
+                    #{tag}
+                    <button
+                      type="button"
+                      className="admin-tag-remove-btn"
+                      onClick={() => removeTagFromEditForm(tag)}
+                      title={`Retirer le tag #${tag}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="admin-modal-tag-input-row">
+              <input
+                type="text"
+                className="admin-form-input"
+                value={tagDraft}
+                onChange={e => setTagDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault()
+                    addTagToEditForm(tagDraft)
+                  }
+                }}
+                placeholder="Ajouter un tag (Entrée ou virgule)..."
+              />
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={() => addTagToEditForm(tagDraft)}
+                disabled={!tagDraft.trim()}
+              >
+                + Ajouter
+              </button>
+            </div>
+
             <input
               type="text"
               className="admin-form-input"
+              style={{ marginTop: '0.45rem', fontSize: '0.8rem', opacity: 0.85 }}
               value={editForm.tags}
               onChange={e => setEditForm(prev => ({ ...prev, tags: e.target.value }))}
-              placeholder="Ex: europe, capitale, drapeau"
+              placeholder="Liste brute séparée par virgule : europe, capitale, drapeau"
             />
+
             {stats?.topTags && stats.topTags.length > 0 && (
               <div className="admin-modal-tags-suggestions">
                 {stats.topTags.slice(0, 18).map(({ tag }) => {
-                  const currentTags = editForm.tags
-                    .split(',')
-                    .map(t => t.trim().toLowerCase())
-                    .filter(Boolean)
-                  const isSelected = currentTags.includes(tag.toLowerCase())
+                  const isSelected = parsedEditTags.includes(tag.toLowerCase())
                   return (
                     <button
                       key={tag}
                       type="button"
                       className={`admin-tag-chip admin-tag-chip--btn ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
-                        const next = isSelected
-                          ? currentTags.filter(t => t !== tag.toLowerCase())
-                          : [...currentTags, tag.toLowerCase()]
-                        setEditForm(prev => ({ ...prev, tags: next.join(', ') }))
+                        if (isSelected) {
+                          removeTagFromEditForm(tag.toLowerCase())
+                        } else {
+                          addTagToEditForm(tag.toLowerCase())
+                        }
                       }}
                     >
                       #{tag}
@@ -1797,7 +2025,7 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
             )}
           </div>
 
-          <div className="admin-form-checkbox-row">
+          <div className="admin-form-checkbox-row" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <label className="admin-checkbox-label">
               <input
                 type="checkbox"
@@ -1805,6 +2033,14 @@ sciences,Quel est le symbole chimique de l'eau ?,H2O,h2o,facile,,Chimie`}
                 onChange={e => setEditForm(prev => ({ ...prev, unmuteOnSave: e.target.checked }))}
               />
               <span>Réactiver immédiatement dans les arènes (retirer de la sourdine)</span>
+            </label>
+            <label className="admin-checkbox-label">
+              <input
+                type="checkbox"
+                checked={editForm.verifyOnSave}
+                onChange={e => setEditForm(prev => ({ ...prev, verifyOnSave: e.target.checked }))}
+              />
+              <span>✅ Marquer la question comme vérifiée</span>
             </label>
           </div>
 

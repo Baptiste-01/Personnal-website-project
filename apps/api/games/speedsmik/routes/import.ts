@@ -877,11 +877,17 @@ export const importRoute = new Elysia({ prefix: '/admin' })
     }
 
     // Sort questions by difficulty order Easy -> Normal -> Hard within category
-    const sortedQuestions = [...questions].sort((a, b) => {
-      const catCmp = a.category.localeCompare(b.category)
-      if (catCmp !== 0) return catCmp
-      return (DIFF_ORDER[a.difficulty.toLowerCase()] ?? 99) - (DIFF_ORDER[b.difficulty.toLowerCase()] ?? 99)
-    })
+    const sortedQuestions = [...questions]
+      .sort((a, b) => {
+        const catCmp = a.category.localeCompare(b.category)
+        if (catCmp !== 0) return catCmp
+        return (DIFF_ORDER[a.difficulty.toLowerCase()] ?? 99) - (DIFF_ORDER[b.difficulty.toLowerCase()] ?? 99)
+      })
+      .map(q => ({
+        ...q,
+        isVerified: verifiedQuestionsStore.isVerified(q.id),
+        isMuted: mutedQuestionsStore.isMuted(q.id),
+      }))
 
     return { total, questions: sortedQuestions }
   })
@@ -1024,7 +1030,19 @@ export const importRoute = new Elysia({ prefix: '/admin' })
         imageUrl?: string | null
         tags?: string[]
         unmute?: boolean
+        verify?: boolean
       }
+
+      const normalizedTags = Array.isArray(b.tags)
+        ? Array.from(
+            new Set(
+              b.tags
+                .map(t => t.trim().toLowerCase())
+                .filter(Boolean)
+                .filter(t => b.unmute === false || (t !== 'sourdine' && t !== 'muted'))
+            )
+          )
+        : undefined
 
       let updatedQuestion: any = null
       try {
@@ -1040,9 +1058,7 @@ export const importRoute = new Elysia({ prefix: '/admin' })
             ...(b.difficulty ? { difficulty: b.difficulty.trim().toLowerCase() } : {}),
             ...(b.hint !== undefined ? { hint: b.hint } : {}),
             ...(b.imageUrl !== undefined ? { imageUrl: b.imageUrl } : {}),
-            ...(Array.isArray(b.tags)
-              ? { tags: Array.from(new Set(b.tags.map(t => t.trim().toLowerCase()).filter(Boolean))) }
-              : {}),
+            ...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
           },
         })
       } catch {
@@ -1053,13 +1069,21 @@ export const importRoute = new Elysia({ prefix: '/admin' })
         await mutedQuestionsStore.unmute(id)
       }
 
+      if (b.verify === true) {
+        await mutedQuestionsStore.unmute(id)
+        await verifiedQuestionsStore.verify(id)
+      }
+
       return {
         success: true,
         message:
-          b.unmute !== false
+          b.verify === true
+            ? 'Question corrigée, réactivée et marquée comme vérifiée !'
+            : b.unmute !== false
             ? 'Question corrigée et réactivée avec succès dans les arènes !'
             : 'Question modifiée avec succès.',
         question: updatedQuestion,
+        isVerified: verifiedQuestionsStore.isVerified(id),
       }
     } catch (err) {
       set.status = 500
