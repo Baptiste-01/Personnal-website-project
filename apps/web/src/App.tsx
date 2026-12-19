@@ -3,6 +3,7 @@ import MainLayout from './layouts/MainLayout'
 import Home from './pages/Home/index'
 import { Lobby, Arena, FlashGuess } from './games/speedsmik'
 import { CodenamesLobby, CodenamesRoom } from './games/codenames'
+import { UnoLobby, UnoRoom } from './games/uno'
 import Admin from './pages/Admin/index'
 import AdminUsers from './pages/Admin/AdminUsers'
 import Login from './pages/Login/index'
@@ -19,6 +20,8 @@ const router = createBrowserRouter([
       { path: 'speed-smik', element: <Lobby /> },
       { path: 'codenames', element: <CodenamesLobby /> },
       { path: 'codenames/:roomId', element: <CodenamesRoom /> },
+      { path: 'uno', element: <UnoLobby /> },
+      { path: 'uno/:roomId', element: <UnoRoom /> },
       { path: 'games', element: <GamesHub /> },
       { path: 'questions', element: <Admin /> },
       { path: 'admin', element: <Admin /> },
